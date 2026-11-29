@@ -1,2 +1,3 @@
-// All tables. App tables (accounts, transactions, ...) arrive in M2.
+// All tables.
 export * from "./auth-schema";
+export * from "./app-schema";
