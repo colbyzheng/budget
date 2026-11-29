@@ -27,7 +27,8 @@
 // 5. transaction       date, amountCents, type, accountId, toAccountId?, categoryId?, subcategoryId?,
 //                      description, incomeSource?, reimbursesId? -> transaction,
 //                      owedCents?, owedBy?, source, externalId?
-//                      checks: amount > 0; toAccountId set only when type = transfer;
+//                      checks: amount > 0; toAccountId set if and only if type = transfer;
+//                              toAccountId <> accountId;
 //                              reimbursesId set only when type = reimbursement
 //                      index on (userId, date)
 // 6. transaction_tag   transactionId, tagId      (composite primary key)

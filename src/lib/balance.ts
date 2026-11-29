@@ -8,5 +8,13 @@ export type BalanceTxn = {
 };
 
 export function accountBalance(accountId: string, txns: BalanceTxn[], startCents = 0): number {
-  throw new Error("TODO(Colby)");
+  let balance = startCents;
+  for (const txn of txns) {
+    if (txn.toAccountId === accountId) balance += txn.amountCents;
+    if (txn.accountId === accountId) {
+      const outflow = txn.type === "expense" || txn.type === "transfer";
+      balance += outflow ? -txn.amountCents : txn.amountCents;
+    }
+  }
+  return balance;
 }

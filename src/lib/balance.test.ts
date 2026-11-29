@@ -19,4 +19,11 @@ describe("accountBalance", () => {
     expect(accountBalance("savor", txns)).toBe(-3000);
     expect(accountBalance("apple-cash", txns, 500)).toBe(1500);
   });
+
+  it("transfer to the same account leaves the balance unchanged", () => {
+    const txns: BalanceTxn[] = [
+      { type: "transfer", amountCents: 2500, accountId: "checking", toAccountId: "checking" },
+    ];
+    expect(accountBalance("checking", txns, 1000)).toBe(1000);
+  });
 });
