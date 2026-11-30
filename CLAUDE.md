@@ -18,14 +18,16 @@ in repo) · Better Auth: Google (allowlist via ALLOWED_EMAILS) + passkey (M6) ·
 - Never store bank credentials.
 - Transfers never count as spending. Reimbursements reduce the linked expense.
 
-## Pairing protocol (Colby is learning; follow every time)
-1. Before any non-boilerplate piece (schema, queries, budget math, import mapping, suggest logic,
-   alerts…): explain what it does and why, give the function signature + types, and write 1–2
-   failing tests.
-2. Ask Colby: "you or me?"
-3. If Colby writes it: review, explain any changes, and let him fix them. Never silently rewrite his code.
-4. Boilerplate (config, scaffolding, UI wiring) is Claude's without asking.
-5. End each milestone with a short what/why summary and wait for approval before the next.
+## Pairing protocol (Colby learns the logic; Claude writes the code)
+Updated Nov 30: Colby practices the *reasoning*, not the syntax (like `/rederive`).
+1. Before each non-boilerplate piece, ask Colby 1 Socratic question about its logic (what goes in,
+   what rule, which edge case). Let him derive the answer; nudge, don't lecture.
+2. Once he has the rule, Claude writes the code + 1–2 tests and shows the one line that encodes his rule.
+3. **Extreme concision:** every message readable in ~10 seconds. Format: one-line explanation + one
+   tiny example + one question. No tables or walls of text unless he asks.
+4. Code Colby already wrote (`src/lib/balance.ts`) stays his; don't rewrite it without asking.
+5. Boilerplate (config, scaffolding, UI wiring) is Claude's without asking.
+6. End each milestone with a 3-line what/why summary and wait for approval.
 
 ## Merging
 Every merge runs `/merge-pr <n>` per `docs/MERGE_GUARDRAILS.md`: two reviewer subagents (`code-reviewer`,

@@ -12,7 +12,7 @@ import. v2 = automatic bank sync.
 ## Status
 - **Active:** next milestone (M2). Merge guardrails landed in #2 (d17c71c); follow-up #4 narrows the hook. M1 is done: live at https://budget-jade-ten-44.vercel.app, and `main` auto-deploys. Repo is public (github.com/colbyzheng/budget) with branch protection on `main`: required CI, up to date, PR only.
 - **Done:** product and plan grilling (all decisions are in SPEC.md).
-- **In progress (branch `m2-schema`):** M2. **Colby claimed** `src/db/app-schema.ts` and `src/lib/balance.ts`. Do not write them; review only.
+- **In progress (branch `m2-schema`):** M2. Colby wrote `src/lib/balance.ts` (don't rewrite). From Nov 30 Claude writes code after Colby derives the logic (see CLAUDE.md pairing protocol).
 - **Open questions:** v2 sync provider (Teller / Plaid / iOS Shortcuts / CSV / Gmail); real app name before M6.
 
 ## Key decisions cheat-sheet
