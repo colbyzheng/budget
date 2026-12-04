@@ -1,7 +1,8 @@
 "use client";
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
 import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
 import { rankParents, type OwedExpense } from "@/lib/parents";
+import { suggestCategory, type PastEntry } from "@/lib/suggest";
 import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, updateTransaction, type ActionState } from "./actions";
 
@@ -11,6 +12,7 @@ type Props = {
   categories: Opt[];
   subcategories: (Opt & { categoryId: string })[];
   owed: OwedExpense[];
+  history: PastEntry[];
   today: string;
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
   editing?: { id: string; fields: Record<string, string> };
@@ -22,7 +24,8 @@ const PER_RECEIPT = ["amount", "description", "split", "people", "owed", "owedBy
 
 const inputCls = "w-full rounded border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
 
-export function EntryForm({ accounts, categories, subcategories, owed, today, editing, onDone }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, history, today, editing, onDone }: Props) {
+  const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const blank = { type: "expense", date: today };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, data) => {
@@ -37,7 +40,14 @@ export function EntryForm({ accounts, categories, subcategories, owed, today, ed
   const set = (name: string, value: string) =>
     setV((old) => {
       const next = { ...old, [name]: value };
-      if (name === "categoryId") next.subcategoryId = ""; // no Boba under Transport
+      if (name === "categoryId") Object.assign(next, { subcategoryId: "", suggested: "" }); // your pick; no Boba under Transport
+      // Auto-suggest fills the category only while it's empty or still our own guess, never over your pick (Colby, Dec 4).
+      if ((name === "description" || name === "type") && (!next.categoryId || next.suggested)) {
+        const s = suggestCategory(next.type as TxnType, next.description ?? "", history);
+        Object.assign(next, s
+          ? { categoryId: s.categoryId, subcategoryId: s.subcategoryId ?? "", suggested: "1" }
+          : next.suggested ? { categoryId: "", subcategoryId: "", suggested: "" } : {}); // our guess no longer fits: take it back
+      }
       // Changing the amount or head count re-fills "owed"; typing in "owed" directly overrides it.
       if ((name === "amount" || name === "people") && next.split) {
         const owed = splitOwed(parseCents(next.amount ?? "") ?? 0, Number(next.people));
@@ -89,7 +99,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, today, ed
       )}
 
       {type !== "transfer" && (
-        <Field label={type === "expense" ? "Category" : "Category (optional)"}>
+        <Field label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`}>
           <Select {...bind("categoryId")} required={type === "expense"} placeholder="None" options={categories} />
         </Field>
       )}
@@ -114,7 +124,13 @@ export function EntryForm({ accounts, categories, subcategories, owed, today, ed
         </Field>
       )}
 
-      <Field label="Description" wide><input placeholder="Boba Guys" {...bind("description")} /></Field>
+      <Field label="Description" wide>
+        <input placeholder="Boba Guys" list={listId} autoComplete="off" {...bind("description")} />
+        {/* Autocomplete from your past descriptions of this type. */}
+        <datalist id={listId}>
+          {history.filter((h) => h.type === type).map((h) => <option key={h.description} value={h.description} />)}
+        </datalist>
+      </Field>
 
       {type === "expense" && (
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
