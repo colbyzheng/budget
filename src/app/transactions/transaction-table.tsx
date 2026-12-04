@@ -1,0 +1,95 @@
+"use client";
+import { useState, useTransition } from "react";
+import type { TableRow } from "@/db/queries";
+import { signedAmount } from "@/lib/money";
+import { toFields } from "@/lib/txn-input";
+import { updateTransaction, type ActionState } from "./actions";
+
+type Opt = { id: string; name: string };
+type Kind = "text" | "date" | "amount" | Opt[]; // an Opt[] means "dropdown with these choices"
+
+const cellInput = "w-full rounded border border-zinc-400 bg-transparent px-1 py-0.5";
+
+/** Click a cell to edit it in place. Enter/blur saves, Escape cancels. Every save goes through the
+ *  same validation and ownership checks as the entry form. */
+export function TransactionTable({ rows, accounts, categories }: { rows: TableRow[]; accounts: Opt[]; categories: Opt[] }) {
+  const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
+  const [status, setStatus] = useState<ActionState>(null);
+  const [pending, startTransition] = useTransition();
+
+  function save(row: TableRow, field: string, value: string) {
+    setEditing(null);
+    const fields = toFields(row);
+    if ((fields[field] ?? "") === value.trim()) return; // nothing changed
+    fields[field] = value;
+    if (field === "categoryId") delete fields.subcategoryId; // no Boba under Transport
+    const data = new FormData();
+    for (const [k, v] of Object.entries(fields)) if (v) data.set(k, v);
+    startTransition(async () => setStatus(await updateTransaction(row.id, null, data)));
+  }
+
+  /** One table cell: shows `display`, or an editor while it's the cell being edited. */
+  function cell(row: TableRow, field: string, display: React.ReactNode, kind: Kind | null, className = "") {
+    const isEditing = editing?.id === row.id && editing.field === field;
+    if (!kind) return <td className={`px-2 py-1.5 ${className}`}>{display}</td>; // not editable here (use ⋯)
+    if (!isEditing)
+      return (
+        <td className={`cursor-text px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${className}`}
+          onClick={() => setEditing({ id: row.id, field })}>
+          {display}
+        </td>
+      );
+    const current = toFields(row)[field] ?? "";
+    const done = (v: string) => save(row, field, v);
+    return (
+      <td className={`px-2 py-1 ${className}`}>
+        {Array.isArray(kind) ? (
+          <select autoFocus defaultValue={current} className={cellInput}
+            onChange={(e) => done(e.target.value)} onBlur={() => setEditing(null)}>
+            {kind.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        ) : (
+          <input autoFocus defaultValue={current} type={kind === "date" ? "date" : "text"}
+            inputMode={kind === "amount" ? "decimal" : undefined} className={cellInput}
+            onBlur={(e) => done(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") setEditing(null);
+            }} />
+        )}
+      </td>
+    );
+  }
+
+  if (rows.length === 0) return <p className="text-zinc-500">No transactions yet.</p>;
+  return (
+    <div>
+      <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-emerald-600" : "text-red-600"}`}>
+        {pending ? "Saving…" : status?.message}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-zinc-500">
+            <tr><th className="px-2">Date</th><th className="px-2">Description</th><th className="px-2">Account</th>
+              <th className="px-2">Category</th><th className="px-2 text-right">Amount</th></tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {rows.map((r) => {
+              const transfer = r.type === "transfer";
+              return (
+                <tr key={r.id}>
+                  {cell(r, "date", r.date, "date", "whitespace-nowrap tabular-nums text-zinc-500")}
+                  {cell(r, "description", r.description || <span className="text-zinc-400">{r.type}</span>, "text")}
+                  {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts)}
+                  {cell(r, "categoryId", r.category ?? "—", transfer ? null : categories)}
+                  {cell(r, "amount", signedAmount(r.type, r.amountCents), "amount",
+                    `text-right tabular-nums ${r.type === "expense" ? "" : transfer ? "text-zinc-500" : "text-emerald-600"}`)}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

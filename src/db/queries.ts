@@ -42,16 +42,24 @@ export async function getEntryOptions(userId: string) {
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[] };
 }
 
-/** Newest transactions with account/category names, for the "Recent" list. */
-export async function recentTransactions(userId: string, limit = 25) {
+/** Newest transactions: every editable field plus display names, for the table. */
+export async function listTransactions(userId: string, limit = 200) {
   const to = alias(moneyAccount, "to_account"); // accounts joined twice: From and To
   return db
     .select({
       id: transaction.id,
       date: transaction.date,
-      type: transaction.type,
       amountCents: transaction.amountCents,
+      type: transaction.type,
+      accountId: transaction.accountId,
+      toAccountId: transaction.toAccountId,
+      categoryId: transaction.categoryId,
+      subcategoryId: transaction.subcategoryId,
       description: transaction.description,
+      incomeSource: transaction.incomeSource,
+      reimbursesId: transaction.reimbursesId,
+      owedCents: transaction.owedCents,
+      owedBy: transaction.owedBy,
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,
@@ -64,6 +72,7 @@ export async function recentTransactions(userId: string, limit = 25) {
     .orderBy(desc(transaction.date), desc(transaction.createdAt))
     .limit(limit);
 }
+export type TableRow = Awaited<ReturnType<typeof listTransactions>>[number];
 
 /** How many of these ids exist in `table` AND belong to this user. */
 async function countOwned(

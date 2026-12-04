@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { formatCents, parseCents, splitOwed } from "@/lib/money";
+import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
 import { rankParents, type OwedExpense } from "@/lib/parents";
 import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, type ActionState } from "./actions";
@@ -37,7 +37,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
       // Changing the amount or head count re-fills "owed"; typing in "owed" directly overrides it.
       if ((name === "amount" || name === "people") && next.split) {
         const owed = splitOwed(parseCents(next.amount ?? "") ?? 0, Number(next.people));
-        next.owed = owed ? (owed / 100).toFixed(2) : "";
+        next.owed = owed ? centsToInput(owed) : "";
       }
       return next;
     });

@@ -1,6 +1,6 @@
 // Checks submitted form fields against the M2 rules before saving.
 // Strict (Colby, Dec 4): a field that doesn't belong to the type is an error, not silently dropped.
-import { parseCents } from "./money";
+import { centsToInput, parseCents } from "./money";
 
 export const TXN_TYPES = ["expense", "income", "transfer", "reimbursement"] as const;
 export const INCOME_SOURCES = ["job", "financial_aid", "family", "other"] as const;
@@ -87,4 +87,16 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
 /** "2026-12-04" is real; "2026-13-45" is not (round-trips through Date). */
 function isRealDate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+}
+
+/** The reverse of parseTxnInput: a saved row back into form fields (empty ones left out). */
+export function toFields(t: TxnInput): Record<string, string> {
+  const raw: Record<string, string | null> = {
+    type: t.type, date: t.date, amount: centsToInput(t.amountCents),
+    accountId: t.accountId, toAccountId: t.toAccountId,
+    categoryId: t.categoryId, subcategoryId: t.subcategoryId,
+    description: t.description, incomeSource: t.incomeSource, reimbursesId: t.reimbursesId,
+    owed: t.owedCents == null ? null : centsToInput(t.owedCents), owedBy: t.owedBy,
+  };
+  return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => !!e[1]));
 }
