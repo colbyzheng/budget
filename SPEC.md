@@ -7,7 +7,8 @@ Doubles as a public resume project.
 ## Users and access
 - Single real user (Colby). Sign-in: **Google** (only his email is allowed) and **passkey**.
 - **Demo user**: a read-only account seeded with fake data, reached via a "Try demo" button.
-- Every table has a `user_id`, and Row Level Security makes every row visible only to its owner.
+- Every table has a `user_id`. The app scopes every query to the signed-in user (`where user_id = me`).
+  RLS is on with no policies, so only the app's server connection can read tables (Supabase's Data API is locked out).
 
 ## Accounts
 | Account | Kind | v1 balance source |
@@ -26,6 +27,8 @@ Doubles as a public resume project.
 ## Transactions
 - Fields: date, amount (integer cents), type, account, category, subcategory, tags, description,
   `source` (manual / import / sync), `external_id` (for sync dedupe later).
+- Amounts are always positive; `type` gives the direction. A transfer is one row with `account_id` → `to_account_id`.
+- An expense can carry `owed_cents` + `owed_by` (someone owes you part of it). Who owes me = owed minus linked reimbursements.
 - **Types**
   - `expense`: counts toward spending.
   - `income`: has a source (Job, Financial aid, Family, Other).
