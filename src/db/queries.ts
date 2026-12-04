@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
+import type { PastEntry } from "@/lib/suggest";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 import { monthRange, type Filters } from "@/lib/filters";
@@ -13,7 +14,8 @@ import { monthRange, type Filters } from "@/lib/filters";
 /** Everything the entry form's dropdowns need, loaded in parallel. */
 export async function getEntryOptions(userId: string) {
   const reimb = alias(transaction, "reimb"); // the same table, joined to itself
-  const [accounts, categories, subcategories, owed] = await Promise.all([
+  const lowerDesc = sql`lower(${transaction.description})`;
+  const [accounts, categories, subcategories, owed, history] = await Promise.all([
     db.select({ id: moneyAccount.id, name: moneyAccount.name })
       .from(moneyAccount)
       .where(and(eq(moneyAccount.userId, userId), isNull(moneyAccount.archivedAt)))
@@ -39,8 +41,19 @@ export async function getEntryOptions(userId: string) {
       .leftJoin(reimb, eq(reimb.reimbursesId, transaction.id))
       .where(and(eq(transaction.userId, userId), isNotNull(transaction.owedCents)))
       .groupBy(transaction.id),
+    // For auto-suggest: each (type, description) once, at its newest use.
+    db.selectDistinctOn([transaction.type, lowerDesc], {
+        type: transaction.type,
+        description: transaction.description,
+        categoryId: sql<string>`${transaction.categoryId}`,
+        subcategoryId: transaction.subcategoryId,
+        date: transaction.date,
+      })
+      .from(transaction)
+      .where(and(eq(transaction.userId, userId), isNotNull(transaction.categoryId), sql`${transaction.description} <> ''`))
+      .orderBy(transaction.type, lowerDesc, desc(transaction.date), desc(transaction.createdAt)),
   ]);
-  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[] };
+  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[] };
 }
 
 /** Turns table filters into SQL conditions (all must match). */

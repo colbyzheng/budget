@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
 import { suggestCategory } from "./suggest";
 
-const h = (description: string, categoryId: string, date: string) => ({ description, categoryId, subcategoryId: null, date });
-const history = [h("Boba Guys", "food", "2026-11-01"), h("Boba Guys Philly", "fun", "2026-10-01"), h("Bolt", "transport", "2026-12-01")];
+const h = (description: string, categoryId: string, date: string, type: "expense" | "reimbursement" = "expense") => ({ type, description, categoryId, subcategoryId: null, date });
+const history = [h("Boba Guys", "food", "2026-11-01"), h("Boba Guys Philly", "fun", "2026-10-01"), h("Bolt", "transport", "2026-12-01"), h("Boba Guys", "gifts", "2026-12-02", "reimbursement")];
 
 it("prefers an exact match, then a newest same-start match, else nothing", () => {
-  expect(suggestCategory(" boba guys ", history)?.categoryId).toBe("food"); // exact beats the older prefix match
-  expect(suggestCategory("Boba Guys Center City", history)?.categoryId).toBe("food");
-  expect(suggestCategory("Bo", history)).toBeNull(); // too short to guess
-  expect(suggestCategory("Uber", history)).toBeNull();
+  const s = (typed: string) => suggestCategory("expense", typed, history)?.categoryId ?? null;
+  expect(s(" boba guys ")).toBe("food"); // exact beats the older prefix match; the newer reimbursement is ignored
+  expect(s("Boba Guys Center City")).toBe("food");
+  expect(s("Bo")).toBeNull(); // too short to guess
+  expect(s("Uber")).toBeNull();
 });
