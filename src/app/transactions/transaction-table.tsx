@@ -1,9 +1,9 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { TableRow } from "@/db/queries";
 import { signedAmount } from "@/lib/money";
 import { toFields } from "@/lib/txn-input";
-import { bulkEditTransactions, updateTransaction, type ActionState } from "./actions";
+import { bulkEditTransactions, deleteTransactions, updateTransaction, type ActionState } from "./actions";
 import { EntryForm } from "./entry-form";
 import { Modal } from "./modal";
 
@@ -17,13 +17,49 @@ const cellInput = "w-full rounded border border-zinc-400 bg-transparent px-1 py-
 // Everything the entry form needs (for the ⋯ pop-up), plus the rows.
 type Props = { rows: TableRow[] } & Omit<React.ComponentProps<typeof EntryForm>, "editing" | "onDone">;
 
-export function TransactionTable({ rows, ...formProps }: Props) {
+const UNDO_MS = 5000;
+
+export function TransactionTable({ rows: allRows, ...formProps }: Props) {
   const { accounts, categories, subcategories } = formProps;
   const [open, setOpen] = useState<TableRow | null>(null); // the row in the ⋯ pop-up
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
   const [status, setStatus] = useState<ActionState>(null);
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  // Delete = hide now, really delete after UNDO_MS. Undo just cancels the timer, so nothing
+  // (like a reimbursement's link) is ever lost and rebuilt (Colby, Dec 4).
+  const [trash, setTrash] = useState<string[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const waiting = useRef<string[]>([]); // ids whose timer hasn't fired yet
+  const rows = allRows.filter((r) => !trash.includes(r.id));
+
+  function flush(ids: string[]) {
+    waiting.current = [];
+    startTransition(async () => {
+      const result = await deleteTransactions(ids);
+      setStatus(result);
+      setTrash((t) => t.filter((id) => !ids.includes(id))); // on failure the rows come back
+    });
+  }
+  function remove(id: string) {
+    const ids = [...trash, id]; // deleting again within the window restarts it for the whole batch
+    setTrash(ids);
+    setSelected((old) => new Set([...old].filter((x) => x !== id)));
+    waiting.current = ids;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => flush(ids), UNDO_MS);
+  }
+  function undo() {
+    clearTimeout(timer.current);
+    waiting.current = [];
+    setTrash([]);
+  }
+  // Leaving the table (a filter change remounts it) ends the window early: finish the delete.
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    if (waiting.current.length) void deleteTransactions(waiting.current);
+  }, []);
 
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const toggle = (id: string) =>
@@ -94,6 +130,12 @@ export function TransactionTable({ rows, ...formProps }: Props) {
         <BulkBar count={selected.size} accounts={accounts} categories={categories} subcategories={subcategories}
           onApply={applyBulk} onCancel={() => setSelected(new Set())} />
       )}
+      {trash.length > 0 && (
+        <div className="mb-2 flex items-center gap-3 rounded bg-zinc-900 px-3 py-2 text-sm text-white dark:bg-white dark:text-black">
+          Deleted {trash.length} transaction(s).
+          <button type="button" onClick={undo} className="font-semibold underline">Undo</button>
+        </div>
+      )}
       <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-emerald-600" : "text-red-600"}`}>
         {pending ? "Saving…" : status?.message}
       </p>
@@ -102,7 +144,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
           <thead className="text-left text-zinc-500">
             <tr><th className="w-8 px-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} /></th>
               <th className="px-2">Date</th><th className="px-2">Description</th><th className="px-2">Account</th>
-              <th className="px-2">Category</th><th className="px-2 text-right">Amount</th><th className="w-8" /></tr>
+              <th className="px-2">Category</th><th className="px-2 text-right">Amount</th><th className="w-16" /></tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {rows.map((r) => {
@@ -116,9 +158,11 @@ export function TransactionTable({ rows, ...formProps }: Props) {
                   {cell(r, "categoryId", r.category ?? "—", transfer ? null : categories)}
                   {cell(r, "amount", signedAmount(r.type, r.amountCents), "amount",
                     `text-right tabular-nums ${r.type === "expense" ? "" : transfer ? "text-zinc-500" : "text-emerald-600"}`)}
-                  <td className="px-1">
+                  <td className="whitespace-nowrap px-1">
                     <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
                       className="rounded px-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">⋯</button>
+                    <button type="button" aria-label="Delete" onClick={() => remove(r.id)}
+                      className="rounded px-2 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950">✕</button>
                   </td>
                 </tr>
               );

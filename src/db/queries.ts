@@ -175,3 +175,11 @@ export async function bulkUpdate(userId: string, ids: string[], patch: BulkPatch
     return null;
   });
 }
+
+/** Deletes the user's rows among `ids`. Their reimbursements stay, unlinked (FK: set null). Returns how many went. */
+export async function deleteTransactions(userId: string, ids: string[]): Promise<number> {
+  const gone = await db.delete(transaction)
+    .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)))
+    .returning({ id: transaction.id });
+  return gone.length;
+}

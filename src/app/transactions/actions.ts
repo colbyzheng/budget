@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { bulkUpdate, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { bulkUpdate, deleteTransactions as deleteRows, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
 import { patchError, type BulkPatch } from "@/lib/bulk";
 import { requireUserId } from "@/lib/session";
 import { parseTxnInput, type TxnInput } from "@/lib/txn-input";
@@ -33,11 +33,14 @@ export async function updateTransaction(id: string, _prev: ActionState, formData
   return save(formData, (userId, t) => updateRow(userId, id, t), id);
 }
 
-/** Bulk edit from the table. Called directly (not a form), so check the input's shape too. */
+// Table actions are called directly (not through a form), so check the input's shape too.
+const badIds = (ids: unknown) =>
+  !Array.isArray(ids) || ids.length === 0 || ids.length > 500 || !ids.every((x) => typeof x === "string");
+const BAD_IDS: ActionState = { ok: false, message: "Select between 1 and 500 transactions." };
+
 export async function bulkEditTransactions(ids: string[], patch: BulkPatch): Promise<ActionState> {
   const userId = await requireUserId();
-  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500 || !ids.every((x) => typeof x === "string"))
-    return { ok: false, message: "Select between 1 and 500 transactions." };
+  if (badIds(ids)) return BAD_IDS;
   const clean: BulkPatch = {
     accountId: patch?.accountId || undefined,
     categoryId: patch?.categoryId || undefined,
@@ -48,4 +51,13 @@ export async function bulkEditTransactions(ids: string[], patch: BulkPatch): Pro
   if (err) return { ok: false, message: err };
   revalidatePath("/transactions");
   return { ok: true, message: `Updated ${new Set(ids).size} transaction(s).` };
+}
+
+/** Runs after the table's 5-second Undo window (Colby, Dec 4). Only the user's own rows are deleted. */
+export async function deleteTransactions(ids: string[]): Promise<ActionState> {
+  const userId = await requireUserId();
+  if (badIds(ids)) return BAD_IDS;
+  const n = await deleteRows(userId, [...new Set(ids)]);
+  revalidatePath("/transactions");
+  return n ? { ok: true, message: `Deleted ${n} transaction(s).` } : { ok: false, message: "Transaction not found." };
 }
