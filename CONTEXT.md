@@ -10,9 +10,10 @@ Colby is replacing his Google Sheet budget tracker with a single-user Next.js + 
 import. v2 = automatic bank sync.
 
 ## Status
-- **Active:** next milestone (M2). Merge guardrails landed in #2 (d17c71c); follow-up #4 narrows the hook. M1 is done: live at https://budget-jade-ten-44.vercel.app, and `main` auto-deploys. Repo is public (github.com/colbyzheng/budget) with branch protection on `main`: required CI, up to date, PR only.
+- **Active:** M3 entry (branch `m3-entry`). M2 merged in #5: 9 app tables live, seed run. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
 - **Done:** product and plan grilling (all decisions are in SPEC.md).
-- **In progress (branch `m2-schema`):** M2. Colby wrote `src/lib/balance.ts` (don't rewrite). From Nov 30 Claude writes code after Colby derives the logic (see CLAUDE.md pairing protocol).
+- **Pairing:** Colby derives logic, Claude codes (CLAUDE.md). Colby wrote `src/lib/balance.ts`.
+- **Known drift:** live DB has RLS on all 13 tables, but migration 0000 doesn't enable it on the 4 Better Auth tables. Add a migration before any fresh rebuild.
 - **Open questions:** v2 sync provider (Teller / Plaid / iOS Shortcuts / CSV / Gmail); real app name before M6.
 
 ## Key decisions cheat-sheet
@@ -32,6 +33,7 @@ import. v2 = automatic bank sync.
 ## File map
 - Docs: `SPEC.md`, `PLAN.md`, `CLAUDE.md`, `CONTEXT.md`, `README.md`
 - `src/db/`: `index.ts` (Drizzle client), `schema.ts` (barrel), `auth-schema.ts` (Better Auth tables), `app-schema.ts` (9 app tables + check rules). Migrations in `drizzle/` (0001 applied to Supabase).
+- `src/app/transactions/` (entry form + recent list; `actions.ts` saves with an ownership check) · `src/db/queries.ts` (all queries take userId) · `src/lib/{money,txn-input,parents,dates,session}.ts`
 - `src/lib/balance.ts` (Colby's; account balance from transactions) · `scripts/seed.mjs` (`npm run db:seed`, idempotent upsert of accounts + categories)
 - `src/lib/auth.ts` (Better Auth server; allowlist hook), `auth-client.ts`, `allowlist.ts` (+ test)
 - `src/proxy.ts`: redirects signed-out visitors to `/sign-in` (Next 16 renamed middleware → proxy)

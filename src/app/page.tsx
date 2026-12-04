@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { SignOutButton } from "./sign-out-button";
 
@@ -17,7 +18,7 @@ export default function Home() {
       <Suspense fallback={<div className="h-8 w-32 animate-pulse rounded bg-zinc-200" />}>
         <Greeting />
       </Suspense>
-      <p className="text-zinc-500">Budget is set up. Transactions arrive in M2–M3.</p>
+      <Link href="/transactions" className="rounded bg-zinc-900 px-4 py-2 text-white dark:bg-white dark:text-black">Transactions</Link>
       <SignOutButton />
     </main>
   );

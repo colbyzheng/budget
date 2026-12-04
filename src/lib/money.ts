@@ -1,0 +1,21 @@
+// Money helpers. Amounts are integer cents everywhere (CLAUDE.md hard rule).
+
+/** "$12.50" -> 1250. null if it isn't digits with at most one dot and 2 decimals. */
+export function parseCents(input: string): number | null {
+  const s = input.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const [dollars, cents = ""] = s.split(".");
+  return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
+}
+
+/** 2000 -> "$20.00" */
+export function formatCents(cents: number): string {
+  return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+/** What the others owe when `people` (including you) split a bill evenly.
+ *  Rounds down, so you absorb any leftover cent (Colby, Dec 4). $10 / 3 -> 666. */
+export function splitOwed(amountCents: number, people: number): number {
+  if (!Number.isInteger(people) || people < 2) return 0;
+  return Math.floor((amountCents * (people - 1)) / people);
+}
