@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { formatCents, parseCents } from "@/lib/money";
+import { formatCents, parseCents, splitOwed } from "@/lib/money";
 import { rankParents, type OwedExpense } from "@/lib/parents";
 import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, type ActionState } from "./actions";
@@ -15,7 +15,7 @@ type Props = {
 };
 
 // Cleared after each save (unique per receipt). Everything else stays for the next entry (Colby, Dec 4).
-const PER_RECEIPT = ["amount", "description", "owed", "owedBy", "reimbursesId"];
+const PER_RECEIPT = ["amount", "description", "split", "people", "owed", "owedBy", "reimbursesId"];
 
 const inputCls = "w-full rounded border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
 
@@ -31,7 +31,16 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
 
   const type = v.type as TxnType;
   const set = (name: string, value: string) =>
-    setV((old) => ({ ...old, [name]: value, ...(name === "categoryId" && { subcategoryId: "" }) }));
+    setV((old) => {
+      const next = { ...old, [name]: value };
+      if (name === "categoryId") next.subcategoryId = ""; // no Boba under Transport
+      // Changing the amount or head count re-fills "owed"; typing in "owed" directly overrides it.
+      if ((name === "amount" || name === "people") && next.split) {
+        const owed = splitOwed(parseCents(next.amount ?? "") ?? 0, Number(next.people));
+        next.owed = owed ? (owed / 100).toFixed(2) : "";
+      }
+      return next;
+    });
   // Props for a controlled input/select: one line per field instead of repeating name/value/onChange.
   const bind = (name: string) => ({
     name,
@@ -99,13 +108,17 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
       <Field label="Description" wide><input placeholder="Boba Guys" {...bind("description")} /></Field>
 
       {type === "expense" && (
-        <details className="sm:col-span-2">
-          <summary className="cursor-pointer text-sm text-zinc-500">Someone owes me part of this</summary>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Owed amount"><input inputMode="decimal" placeholder="20.00" {...bind("owed")} /></Field>
-            <Field label="Owed by"><input placeholder="Alex" {...bind("owedBy")} /></Field>
-          </div>
-        </details>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")} />
+          Split with others
+        </label>
+      )}
+      {type === "expense" && v.split && (
+        <>
+          <Field label="People (including me)"><input type="number" min={2} placeholder="3" {...bind("people")} /></Field>
+          <Field label="They owe me"><input inputMode="decimal" placeholder="40.00" {...bind("owed")} /></Field>
+          <Field label="Owed by" wide><input placeholder="Alex, Sam" {...bind("owedBy")} /></Field>
+        </>
       )}
 
       <div className="flex items-center gap-3 sm:col-span-2">
@@ -113,7 +126,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
           className="rounded bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-black">
           {pending ? "Saving…" : "Add"}
         </button>
-        <button type="button" onClick={() => setV(blank)} className="rounded border border-zinc-300 px-4 py-2 dark:border-zinc-700">
+        <button type="button" onClick={() => setV({ ...blank, type })} className="rounded border border-zinc-300 px-4 py-2 dark:border-zinc-700">
           Clear
         </button>
         {state && (
