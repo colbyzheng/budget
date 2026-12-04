@@ -1,9 +1,10 @@
 import "server-only";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
+import type { TxnInput } from "@/lib/txn-input";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
@@ -38,4 +39,38 @@ export async function getEntryOptions(userId: string) {
       .groupBy(transaction.id),
   ]);
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[] };
+}
+
+/** How many of these ids exist in `table` AND belong to this user. */
+async function countOwned(
+  table: typeof moneyAccount | typeof category | typeof subcategory,
+  userId: string,
+  ids: string[],
+) {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(table)
+    .where(and(eq(table.userId, userId), inArray(table.id, ids)));
+  return r.n;
+}
+
+/** True only if every id the form sent belongs to this user (blocks linking to someone else's rows). */
+export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
+  const ids = (...xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
+  const checks: [Parameters<typeof countOwned>[0], string[]][] = [
+    [moneyAccount, ids(t.accountId, t.toAccountId)],
+    [category, ids(t.categoryId)],
+    [subcategory, ids(t.subcategoryId)],
+  ];
+  const counts = await Promise.all(
+    checks.map(([table, list]) => (list.length ? countOwned(table, userId, list) : 0)),
+  );
+  if (counts.some((n, i) => n !== checks[i][1].length)) return false;
+  if (!t.reimbursesId) return true;
+  // The parent must be this user's *expense*.
+  const [parent] = await db.select({ n: sql<number>`count(*)::int` }).from(transaction)
+    .where(and(eq(transaction.userId, userId), eq(transaction.id, t.reimbursesId), eq(transaction.type, "expense")));
+  return parent.n === 1;
+}
+
+export async function insertTransaction(userId: string, t: TxnInput) {
+  await db.insert(transaction).values({ ...t, userId, source: "manual" });
 }
