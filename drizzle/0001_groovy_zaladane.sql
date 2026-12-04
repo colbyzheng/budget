@@ -1,0 +1,1 @@
+ALTER TABLE "transaction" ADD CONSTRAINT "subcategory_needs_category" CHECK ("transaction"."subcategory_id" is null or "transaction"."category_id" is not null);

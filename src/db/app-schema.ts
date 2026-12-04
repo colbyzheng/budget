@@ -1,41 +1,189 @@
-// App tables (M2). Colby writes this file. See SPEC.md for the product rules.
-//
-// Imports you'll likely want:
-//   import { sql } from "drizzle-orm";
-//   import { pgTable, pgEnum, text, integer, date, timestamp, check, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
-//   import { user } from "./auth-schema";
-//
-// Conventions:
-// - ids: text("id").primaryKey().$defaultFn(() => crypto.randomUUID())
-// - every table: userId text("user_id").notNull().references(() => user.id, { onDelete: "cascade" })
-// - money: integer("..._cents"), always > 0 (type says direction)
-// - dates: date("date", { mode: "string" }) -> "2026-11-28"
-// - end each table with .enableRLS() (RLS on, no policies = only the app can read it)
-// - copy the `timestamps` helper from auth-schema.ts
-//
-// Enums (pgEnum):
-//   account_kind: credit, checking, cash, wallet, prepaid, savings, investment, legacy
-//   txn_type:     expense, income, transfer, reimbursement
-//   txn_source:   manual, import, sync
-//   income_source: job, financial_aid, family, other
-//
-// Tables:
-// 1. money_account     name, kind
-// 2. category          name                      (unique per user)
-// 3. subcategory       categoryId -> category, name
-// 4. tag               name                      (unique per user)
-// 5. transaction       date, amountCents, type, accountId, toAccountId?, categoryId?, subcategoryId?,
-//                      description, incomeSource?, reimbursesId? -> transaction,
-//                      owedCents?, owedBy?, source, externalId?
-//                      checks: amount > 0; toAccountId set if and only if type = transfer;
-//                              toAccountId <> accountId;
-//                              reimbursesId set only when type = reimbursement
-//                      index on (userId, date)
-// 6. transaction_tag   transactionId, tagId      (composite primary key)
-// 7. budget            categoryId, month (date, 1st of month), limitCents   (unique: user+category+month)
-// 8. balance_snapshot  accountId, date, balanceCents   (can be negative? decide)
-// 9. push_subscription endpoint (unique), p256dh, auth
-//
-// When done: export * from "./app-schema" is already in schema.ts. Then run
-//   npm run db:generate   (writes drizzle/0001_*.sql, read it before migrating)
-export {};
+// App tables (M2). Rules derived by Colby; see SPEC.md.
+// Every table has user_id; the app scopes every query to the signed-in user.
+// RLS is on with no policies, so only the server connection can read these tables.
+import { sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth-schema";
+
+const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+const userId = () =>
+  text("user_id").notNull().references(() => user.id, { onDelete: "cascade" });
+const timestamps = {
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+};
+
+export const accountKind = pgEnum("account_kind", [
+  "credit", "checking", "cash", "wallet", "prepaid", "savings", "investment", "legacy",
+]);
+export const txnType = pgEnum("txn_type", ["expense", "income", "transfer", "reimbursement"]);
+export const txnSource = pgEnum("txn_source", ["manual", "import", "sync"]);
+export const incomeSource = pgEnum("income_source", ["job", "financial_aid", "family", "other"]);
+
+export const moneyAccount = pgTable(
+  "money_account",
+  {
+    id: id(),
+    userId: userId(),
+    name: text("name").notNull(),
+    kind: accountKind("kind").notNull(),
+    archivedAt: timestamp("archived_at"), // archive instead of delete
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("money_account_user_name").on(t.userId, sql`lower(${t.name})`)],
+).enableRLS();
+
+export const category = pgTable(
+  "category",
+  { id: id(), userId: userId(), name: text("name").notNull(), ...timestamps },
+  (t) => [uniqueIndex("category_user_name").on(t.userId, sql`lower(${t.name})`)],
+).enableRLS();
+
+export const subcategory = pgTable(
+  "subcategory",
+  {
+    id: id(),
+    userId: userId(),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => category.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("subcategory_category_name").on(t.categoryId, sql`lower(${t.name})`),
+    unique("subcategory_id_category").on(t.id, t.categoryId), // target of the (sub, category) pair
+  ],
+).enableRLS();
+
+export const tag = pgTable(
+  "tag",
+  { id: id(), userId: userId(), name: text("name").notNull(), ...timestamps },
+  (t) => [uniqueIndex("tag_user_name").on(t.userId, sql`lower(${t.name})`)],
+).enableRLS();
+
+export const transaction = pgTable(
+  "transaction",
+  {
+    id: id(),
+    userId: userId(),
+    date: date("date", { mode: "string" }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    type: txnType("type").notNull(),
+    // Accounts can't be deleted while used: archive or reassign first.
+    accountId: text("account_id")
+      .notNull()
+      .references(() => moneyAccount.id, { onDelete: "restrict" }),
+    toAccountId: text("to_account_id").references(() => moneyAccount.id, {
+      onDelete: "restrict",
+    }),
+    categoryId: text("category_id").references(() => category.id, { onDelete: "restrict" }),
+    subcategoryId: text("subcategory_id"),
+    description: text("description").notNull().default(""),
+    incomeSource: incomeSource("income_source"),
+    // Deleting the expense keeps its reimbursements, unlinked.
+    reimbursesId: text("reimburses_id").references((): AnyPgColumn => transaction.id, {
+      onDelete: "set null",
+    }),
+    owedCents: integer("owed_cents"),
+    owedBy: text("owed_by"),
+    source: txnSource("source").notNull().default("manual"),
+    externalId: text("external_id"),
+    ...timestamps,
+  },
+  (t) => [
+    index("transaction_user_date").on(t.userId, t.date),
+    unique("transaction_external").on(t.userId, t.source, t.externalId),
+    // Subcategory must belong to the chosen category.
+    foreignKey({
+      name: "transaction_subcategory_matches_category",
+      columns: [t.subcategoryId, t.categoryId],
+      foreignColumns: [subcategory.id, subcategory.categoryId],
+    }),
+    check("amount_positive", sql`${t.amountCents} > 0`),
+    check("transfer_iff_to_account", sql`(${t.type} = 'transfer') = (${t.toAccountId} is not null)`),
+    check("transfer_not_to_self", sql`${t.toAccountId} <> ${t.accountId}`),
+    check("subcategory_needs_category", sql`${t.subcategoryId} is null or ${t.categoryId} is not null`),
+    check("expense_has_category", sql`${t.type} <> 'expense' or ${t.categoryId} is not null`),
+    check("reimburses_only_reimbursement", sql`${t.reimbursesId} is null or ${t.type} = 'reimbursement'`),
+    check("income_source_only_income", sql`${t.incomeSource} is null or ${t.type} = 'income'`),
+    check(
+      "owed_valid",
+      sql`${t.owedCents} is null or (${t.type} = 'expense' and ${t.owedCents} > 0 and ${t.owedCents} <= ${t.amountCents})`,
+    ),
+  ],
+).enableRLS();
+
+export const transactionTag = pgTable(
+  "transaction_tag",
+  {
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transaction.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => tag.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.transactionId, t.tagId] })],
+).enableRLS();
+
+export const budget = pgTable(
+  "budget",
+  {
+    id: id(),
+    userId: userId(),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => category.id, { onDelete: "cascade" }),
+    month: date("month", { mode: "string" }).notNull(), // always the 1st
+    limitCents: integer("limit_cents").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("budget_user_category_month").on(t.userId, t.categoryId, t.month),
+    check("budget_month_is_first", sql`extract(day from ${t.month}) = 1`),
+    check("budget_limit_positive", sql`${t.limitCents} > 0`),
+  ],
+).enableRLS();
+
+export const balanceSnapshot = pgTable(
+  "balance_snapshot",
+  {
+    id: id(),
+    userId: userId(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => moneyAccount.id, { onDelete: "restrict" }),
+    date: date("date", { mode: "string" }).notNull(),
+    balanceCents: integer("balance_cents").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("balance_snapshot_account_date").on(t.accountId, t.date),
+    check("balance_not_negative", sql`${t.balanceCents} >= 0`),
+  ],
+).enableRLS();
+
+export const pushSubscription = pgTable("push_subscription", {
+  id: id(),
+  userId: userId(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  ...timestamps,
+}).enableRLS();
