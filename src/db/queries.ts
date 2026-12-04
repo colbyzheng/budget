@@ -1,11 +1,12 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
+import { monthRange, type Filters } from "@/lib/filters";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
@@ -42,8 +43,25 @@ export async function getEntryOptions(userId: string) {
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[] };
 }
 
-/** Newest transactions: every editable field plus display names, for the table. */
-export async function listTransactions(userId: string, limit = 200) {
+/** Turns table filters into SQL conditions (all must match). */
+function filterWhere(userId: string, f: Filters) {
+  const range = f.month ? monthRange(f.month) : null;
+  const when = (on: unknown, cond: () => SQL | undefined) => (on ? cond() : undefined);
+  return and(
+    eq(transaction.userId, userId),
+    when(range, () => gte(transaction.date, range![0])),
+    when(range, () => lt(transaction.date, range![1])),
+    when(f.accountId, () => or(eq(transaction.accountId, f.accountId!), eq(transaction.toAccountId, f.accountId!))),
+    when(f.categoryId, () => eq(transaction.categoryId, f.categoryId!)),
+    when(f.subcategoryId, () => eq(transaction.subcategoryId, f.subcategoryId!)),
+    when(f.type, () => eq(transaction.type, f.type!)),
+    // Escape % and _ so they match literally, not as wildcards.
+    when(f.q, () => ilike(transaction.description, `%${f.q!.replace(/[\\%_]/g, "\\$&")}%`)),
+  );
+}
+
+/** Newest matching transactions: every editable field plus display names, for the table. */
+export async function listTransactions(userId: string, filters: Filters = {}, limit = 200) {
   const to = alias(moneyAccount, "to_account"); // accounts joined twice: From and To
   return db
     .select({
@@ -68,7 +86,7 @@ export async function listTransactions(userId: string, limit = 200) {
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .leftJoin(to, eq(to.id, transaction.toAccountId))
     .leftJoin(category, eq(category.id, transaction.categoryId))
-    .where(eq(transaction.userId, userId))
+    .where(filterWhere(userId, filters))
     .orderBy(desc(transaction.date), desc(transaction.createdAt))
     .limit(limit);
 }
