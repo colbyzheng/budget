@@ -24,6 +24,8 @@ Updated Nov 30: Colby practices the *reasoning*, not the syntax (like `/rederive
    what rule, which edge case). Let him derive the answer; nudge, don't lecture.
 2. Once he has the rule, Claude writes **only that one component** (one function or one UI piece, never several files ahead),
    shows it, then quizzes him on how it works (1 question) before moving on. Every file and UI change goes through this loop.
+   Keep code DRY (no repeated blocks). For any piece longer than a few lines, list what *else* it contains
+   (types, helpers, comments, test setup, styling): the "fluff" is part of what Colby is learning.
 3. **Extreme concision:** every message readable in ~10 seconds. Format: one-line explanation + one
    tiny example + one question. No tables or walls of text unless he asks.
 4. Code Colby already wrote (`src/lib/balance.ts`) stays his; don't rewrite it without asking.
