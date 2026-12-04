@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
@@ -66,32 +66,29 @@ export async function recentTransactions(userId: string, limit = 25) {
 
 /** How many of these ids exist in `table` AND belong to this user. */
 async function countOwned(
-  table: typeof moneyAccount | typeof category | typeof subcategory,
+  table: typeof moneyAccount | typeof category | typeof subcategory | typeof transaction,
   userId: string,
   ids: string[],
+  extra?: SQL,
 ) {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(table)
-    .where(and(eq(table.userId, userId), inArray(table.id, ids)));
+    .where(and(eq(table.userId, userId), inArray(table.id, ids), extra));
   return r.n;
 }
 
 /** True only if every id the form sent belongs to this user (blocks linking to someone else's rows). */
 export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
-  const ids = (...xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
-  const checks: [Parameters<typeof countOwned>[0], string[]][] = [
-    [moneyAccount, ids(t.accountId, t.toAccountId)],
-    [category, ids(t.categoryId)],
-    [subcategory, ids(t.subcategoryId)],
+  const accountIds = [...new Set([t.accountId, t.toAccountId].filter((x): x is string => !!x))];
+  const one = (n: number) => n === 1;
+  const checks: Promise<boolean>[] = [
+    countOwned(moneyAccount, userId, accountIds).then((n) => n === accountIds.length),
   ];
-  const counts = await Promise.all(
-    checks.map(([table, list]) => (list.length ? countOwned(table, userId, list) : 0)),
-  );
-  if (counts.some((n, i) => n !== checks[i][1].length)) return false;
-  if (!t.reimbursesId) return true;
-  // The parent must be this user's *expense*.
-  const [parent] = await db.select({ n: sql<number>`count(*)::int` }).from(transaction)
-    .where(and(eq(transaction.userId, userId), eq(transaction.id, t.reimbursesId), eq(transaction.type, "expense")));
-  return parent.n === 1;
+  if (t.categoryId) checks.push(countOwned(category, userId, [t.categoryId]).then(one));
+  if (t.subcategoryId) // must also belong to the chosen category (no Boba under Transport)
+    checks.push(countOwned(subcategory, userId, [t.subcategoryId], eq(subcategory.categoryId, t.categoryId ?? "")).then(one));
+  if (t.reimbursesId) // parent must be this user's expense that someone owes on
+    checks.push(countOwned(transaction, userId, [t.reimbursesId], and(eq(transaction.type, "expense"), isNotNull(transaction.owedCents))).then(one));
+  return (await Promise.all(checks)).every(Boolean);
 }
 
 export async function insertTransaction(userId: string, t: TxnInput) {

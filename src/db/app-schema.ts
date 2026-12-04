@@ -18,6 +18,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
+import { INCOME_SOURCES, TXN_TYPES } from "@/lib/txn-input";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const userId = () =>
@@ -30,9 +31,9 @@ const timestamps = {
 export const accountKind = pgEnum("account_kind", [
   "credit", "checking", "cash", "wallet", "prepaid", "savings", "investment", "legacy",
 ]);
-export const txnType = pgEnum("txn_type", ["expense", "income", "transfer", "reimbursement"]);
+export const txnType = pgEnum("txn_type", TXN_TYPES);
 export const txnSource = pgEnum("txn_source", ["manual", "import", "sync"]);
-export const incomeSource = pgEnum("income_source", ["job", "financial_aid", "family", "other"]);
+export const incomeSource = pgEnum("income_source", INCOME_SOURCES);
 
 export const moneyAccount = pgTable(
   "money_account",

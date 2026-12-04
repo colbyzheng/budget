@@ -45,7 +45,7 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
     if (get(field) && !types.includes(type)) return fail(`"${field}" doesn't belong on a ${type}.`);
 
   const date = get("date");
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("Pick a date.");
+  if (!date || !isRealDate(date)) return fail("Pick a valid date.");
 
   const amountCents = parseCents(f.amount ?? "");
   if (!amountCents) return fail("Amount must be more than $0, like 12.50.");
@@ -82,4 +82,9 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
       owedBy: get("owedBy"),
     },
   };
+}
+
+/** "2026-12-04" is real; "2026-13-45" is not (round-trips through Date). */
+function isRealDate(s: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 }

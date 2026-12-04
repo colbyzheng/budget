@@ -13,6 +13,7 @@ import. v2 = automatic bank sync.
 - **Active:** M3 entry (branch `m3-entry`). M2 merged in #5: 9 app tables live, seed run. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
 - **Done:** product and plan grilling (all decisions are in SPEC.md).
 - **Pairing:** Colby derives logic, Claude codes (CLAUDE.md). Colby wrote `src/lib/balance.ts`.
+- **Known drift:** live DB has RLS on all 13 tables, but migration 0000 doesn't enable it on the 4 Better Auth tables. Add a migration before any fresh rebuild.
 - **Open questions:** v2 sync provider (Teller / Plaid / iOS Shortcuts / CSV / Gmail); real app name before M6.
 
 ## Key decisions cheat-sheet
