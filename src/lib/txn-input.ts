@@ -1,0 +1,85 @@
+// Checks submitted form fields against the M2 rules before saving.
+// Strict (Colby, Dec 4): a field that doesn't belong to the type is an error, not silently dropped.
+import { parseCents } from "./money";
+
+export const TXN_TYPES = ["expense", "income", "transfer", "reimbursement"] as const;
+export const INCOME_SOURCES = ["job", "financial_aid", "family", "other"] as const;
+export type TxnType = (typeof TXN_TYPES)[number];
+
+export type TxnInput = {
+  date: string;
+  amountCents: number;
+  type: TxnType;
+  accountId: string;
+  toAccountId: string | null;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  description: string;
+  incomeSource: (typeof INCOME_SOURCES)[number] | null;
+  reimbursesId: string | null;
+  owedCents: number | null;
+  owedBy: string | null;
+};
+
+// Which type each optional field belongs to. A filled field outside its type is rejected.
+const ONLY_FOR: Record<string, TxnType[]> = {
+  toAccountId: ["transfer"],
+  categoryId: ["expense", "income", "reimbursement"],
+  subcategoryId: ["expense", "income", "reimbursement"],
+  incomeSource: ["income"],
+  reimbursesId: ["reimbursement"],
+  owed: ["expense"],
+  owedBy: ["expense"],
+};
+
+type Result = { ok: true; value: TxnInput } | { ok: false; error: string };
+
+export function parseTxnInput(f: Record<string, string | undefined>): Result {
+  const get = (k: string) => f[k]?.trim() || null;
+  const fail = (error: string): Result => ({ ok: false, error });
+
+  const type = get("type") as TxnType | null;
+  if (!type || !TXN_TYPES.includes(type)) return fail("Pick a type.");
+
+  for (const [field, types] of Object.entries(ONLY_FOR))
+    if (get(field) && !types.includes(type)) return fail(`"${field}" doesn't belong on a ${type}.`);
+
+  const date = get("date");
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("Pick a date.");
+
+  const amountCents = parseCents(f.amount ?? "");
+  if (!amountCents) return fail("Amount must be more than $0, like 12.50.");
+
+  const accountId = get("accountId");
+  if (!accountId) return fail("Pick an account.");
+
+  const toAccountId = get("toAccountId");
+  if (type === "transfer" && !toAccountId) return fail("Pick where the money goes.");
+  if (toAccountId === accountId) return fail("From and To must be different accounts.");
+
+  const categoryId = get("categoryId");
+  if (type === "expense" && !categoryId) return fail("Expenses need a category.");
+  const subcategoryId = get("subcategoryId");
+  if (subcategoryId && !categoryId) return fail("Pick a category for that subcategory.");
+
+  const incomeSource = get("incomeSource");
+  if (incomeSource && !(INCOME_SOURCES as readonly string[]).includes(incomeSource))
+    return fail("Unknown income source.");
+
+  const owed = get("owed");
+  const owedCents = owed ? parseCents(owed) : null;
+  if (owed && (!owedCents || owedCents > amountCents))
+    return fail("Owed must be more than $0 and at most the amount.");
+
+  return {
+    ok: true,
+    value: {
+      date, amountCents, type, accountId, toAccountId, categoryId, subcategoryId,
+      description: get("description") ?? "",
+      incomeSource: incomeSource as TxnInput["incomeSource"],
+      reimbursesId: get("reimbursesId"),
+      owedCents,
+      owedBy: get("owedBy"),
+    },
+  };
+}
