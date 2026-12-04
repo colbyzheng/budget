@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import type { TableRow } from "@/db/queries";
 import { signedAmount } from "@/lib/money";
 import { toFields } from "@/lib/txn-input";
-import { updateTransaction, type ActionState } from "./actions";
+import { bulkEditTransactions, updateTransaction, type ActionState } from "./actions";
 
 type Opt = { id: string; name: string };
 type Kind = "text" | "date" | "amount" | Opt[]; // an Opt[] means "dropdown with these choices"
@@ -12,10 +12,31 @@ const cellInput = "w-full rounded border border-zinc-400 bg-transparent px-1 py-
 
 /** Click a cell to edit it in place. Enter/blur saves, Escape cancels. Every save goes through the
  *  same validation and ownership checks as the entry form. */
-export function TransactionTable({ rows, accounts, categories }: { rows: TableRow[]; accounts: Opt[]; categories: Opt[] }) {
+type Props = { rows: TableRow[]; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[] };
+
+export function TransactionTable({ rows, accounts, categories, subcategories }: Props) {
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
   const [status, setStatus] = useState<ActionState>(null);
   const [pending, startTransition] = useTransition();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const toggle = (id: string) =>
+    setSelected((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+
+  /** Bulk edit the ticked rows; all or nothing on the server. Clears the selection only on success. */
+  function applyBulk(patch: { accountId?: string; categoryId?: string; subcategoryId?: string }) {
+    startTransition(async () => {
+      const result = await bulkEditTransactions([...selected], patch);
+      setStatus(result);
+      if (result?.ok) setSelected(new Set());
+    });
+  }
 
   function save(row: TableRow, field: string, value: string) {
     setEditing(null);
@@ -64,20 +85,26 @@ export function TransactionTable({ rows, accounts, categories }: { rows: TableRo
   if (rows.length === 0) return <p className="text-zinc-500">No transactions yet.</p>;
   return (
     <div>
+      {selected.size > 0 && (
+        <BulkBar count={selected.size} accounts={accounts} categories={categories} subcategories={subcategories}
+          onApply={applyBulk} onCancel={() => setSelected(new Set())} />
+      )}
       <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-emerald-600" : "text-red-600"}`}>
         {pending ? "Saving…" : status?.message}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-zinc-500">
-            <tr><th className="px-2">Date</th><th className="px-2">Description</th><th className="px-2">Account</th>
+            <tr><th className="w-8 px-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} /></th>
+              <th className="px-2">Date</th><th className="px-2">Description</th><th className="px-2">Account</th>
               <th className="px-2">Category</th><th className="px-2 text-right">Amount</th></tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {rows.map((r) => {
               const transfer = r.type === "transfer";
               return (
-                <tr key={r.id}>
+                <tr key={r.id} className={selected.has(r.id) ? "bg-zinc-50 dark:bg-zinc-900" : ""}>
+                  <td className="px-2"><input type="checkbox" aria-label="Select row" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
                   {cell(r, "date", r.date, "date", "whitespace-nowrap tabular-nums text-zinc-500")}
                   {cell(r, "description", r.description || <span className="text-zinc-400">{r.type}</span>, "text")}
                   {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts)}
@@ -90,6 +117,33 @@ export function TransactionTable({ rows, accounts, categories }: { rows: TableRo
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Appears when rows are ticked: pick any of account / category (+ subcategory), then Apply. */
+function BulkBar({ count, accounts, categories, subcategories, onApply, onCancel }: {
+  count: number; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[];
+  onApply: (patch: { accountId?: string; categoryId?: string; subcategoryId?: string }) => void; onCancel: () => void;
+}) {
+  const [patch, setPatch] = useState({ accountId: "", categoryId: "", subcategoryId: "" });
+  const set = (k: keyof typeof patch, v: string) =>
+    setPatch((p) => ({ ...p, [k]: v, ...(k === "categoryId" && { subcategoryId: "" }) }));
+  const subs = subcategories.filter((s) => s.categoryId === patch.categoryId);
+  const pick = (k: keyof typeof patch, label: string, opts: Opt[]) => (
+    <select value={patch[k]} onChange={(e) => set(k, e.target.value)} className={cellInput + " w-auto"}>
+      <option value="">{label}</option>
+      {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+    </select>
+  );
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2 rounded border border-zinc-300 p-2 text-sm dark:border-zinc-700">
+      <span className="font-medium">{count} selected:</span>
+      {pick("accountId", "Account…", accounts)}
+      {pick("categoryId", "Category…", categories)}
+      {subs.length > 0 && pick("subcategoryId", "Subcategory…", subs)}
+      <button onClick={() => onApply(patch)} className="rounded bg-zinc-900 px-3 py-1 text-white dark:bg-white dark:text-black">Apply</button>
+      <button onClick={onCancel} className="px-2 text-zinc-500">Cancel</button>
     </div>
   );
 }

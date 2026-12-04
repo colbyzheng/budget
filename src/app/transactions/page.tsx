@@ -16,7 +16,7 @@ async function Content() {
     <>
       <EntryForm {...options} today={todayLocal()} />
       <h2 className="mb-1 mt-10 text-lg font-semibold">All transactions</h2>
-      <TransactionTable rows={rows} accounts={options.accounts} categories={options.categories} />
+      <TransactionTable rows={rows} {...options} />
     </>
   );
 }
