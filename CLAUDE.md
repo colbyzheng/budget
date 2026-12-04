@@ -22,7 +22,8 @@ in repo) · Better Auth: Google (allowlist via ALLOWED_EMAILS) + passkey (M6) ·
 Updated Nov 30: Colby practices the *reasoning*, not the syntax (like `/rederive`).
 1. Before each non-boilerplate piece, ask Colby 1 Socratic question about its logic (what goes in,
    what rule, which edge case). Let him derive the answer; nudge, don't lecture.
-2. Once he has the rule, Claude writes the code + 1–2 tests and shows the one line that encodes his rule.
+2. Once he has the rule, Claude writes **only that one component** (one function or one UI piece, never several files ahead),
+   shows it, then quizzes him on how it works (1 question) before moving on. Every file and UI change goes through this loop.
 3. **Extreme concision:** every message readable in ~10 seconds. Format: one-line explanation + one
    tiny example + one question. No tables or walls of text unless he asks.
 4. Code Colby already wrote (`src/lib/balance.ts`) stays his; don't rewrite it without asking.
