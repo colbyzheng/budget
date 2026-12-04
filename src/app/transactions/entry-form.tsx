@@ -28,6 +28,9 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const blank = { type: "expense", date: today };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
+  // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
+  const [more, setMore] = useState(false);
+  const extra = more ? "" : "max-sm:hidden";
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, data) => {
     const result = editing ? await updateTransaction(editing.id, prev, data) : await createTransaction(prev, data);
     // Only on success, so a failed save keeps what you typed. Edit closes; Add clears the per-receipt fields.
@@ -88,8 +91,18 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         ))}
       </fieldset>
 
-      <Field label="Date"><input type="date" required {...bind("date")} /></Field>
-      <Field label="Amount"><input inputMode="decimal" placeholder="12.50" required {...bind("amount")} /></Field>
+      <Field label="Date" className={extra}><input type="date" required {...bind("date")} /></Field>
+      {/* autoFocus: the panel opens with the cursor here, so a phone shows the number pad. */}
+      <Field label="Amount"><input inputMode="decimal" placeholder="12.50" required autoFocus={!editing} {...bind("amount")} /></Field>
+      {/* Right after Amount, so the suggested category below fills in as you type. */}
+      <Field label="Description" wide>
+        <input placeholder="Boba Guys" list={listId} autoComplete="off" {...bind("description")} />
+        {/* Autocomplete from your past descriptions of this type. */}
+        <datalist id={listId}>
+          {history.filter((h) => h.type === type).map((h) => <option key={h.description} value={h.description} />)}
+        </datalist>
+      </Field>
+
 
       <Field label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"}>
         <Select {...bind("accountId")} required placeholder="Choose account" options={accounts} />
@@ -104,18 +117,18 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         </Field>
       )}
       {type !== "transfer" && subs.length > 0 && (
-        <Field label="Subcategory (optional)"><Select {...bind("subcategoryId")} placeholder="None" options={subs} /></Field>
+        <Field label="Subcategory (optional)" className={extra}><Select {...bind("subcategoryId")} placeholder="None" options={subs} /></Field>
       )}
 
       {type === "income" && (
-        <Field label="Source (optional)">
+        <Field label="Source (optional)" className={extra}>
           <Select {...bind("incomeSource")} placeholder="None"
             options={INCOME_SOURCES.map((s) => ({ id: s, name: s.replace("_", " ") }))} />
         </Field>
       )}
 
       {type === "reimbursement" && (
-        <Field label="Pays back (optional)" wide>
+        <Field label="Pays back (optional)" wide className={extra}>
           <Select {...bind("reimbursesId")} placeholder="Not linked"
             options={parents.map((p) => ({
               id: p.id,
@@ -124,27 +137,23 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         </Field>
       )}
 
-      <Field label="Description" wide>
-        <input placeholder="Boba Guys" list={listId} autoComplete="off" {...bind("description")} />
-        {/* Autocomplete from your past descriptions of this type. */}
-        <datalist id={listId}>
-          {history.filter((h) => h.type === type).map((h) => <option key={h.description} value={h.description} />)}
-        </datalist>
-      </Field>
-
       {type === "expense" && (
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <label className={`flex items-center gap-2 text-sm sm:col-span-2 ${extra}`}>
           <input type="checkbox" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")} />
           Split with others
         </label>
       )}
       {type === "expense" && v.split && (
-        <>
+        <div className={`contents ${extra}`}>
           <Field label="People (including me)"><input type="number" min={2} placeholder="3" {...bind("people")} /></Field>
           <Field label="They owe me"><input inputMode="decimal" placeholder="40.00" {...bind("owed")} /></Field>
           <Field label="Owed by" wide><input placeholder="Alex, Sam" {...bind("owedBy")} /></Field>
-        </>
+        </div>
       )}
+
+      <button type="button" onClick={() => setMore(!more)} className="text-left text-sm text-zinc-500 sm:hidden">
+        {more ? "Fewer options ▴" : "More options ▾"}
+      </button>
 
       <div className="flex items-center gap-3 sm:col-span-2">
         <button type="submit" disabled={pending}
@@ -163,9 +172,9 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   );
 }
 
-/** A label wrapped around one input. `wide` spans both columns on desktop. */
-function Field({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
-  return <label className={`flex flex-col gap-1 text-sm ${wide ? "sm:col-span-2" : ""}`}>{label}{children}</label>;
+/** A label wrapped around one input. `wide` spans both columns on desktop; `className` e.g. hides it on a phone. */
+function Field({ label, wide, className = "", children }: { label: string; wide?: boolean; className?: string; children: React.ReactNode }) {
+  return <label className={`flex flex-col gap-1 text-sm ${wide ? "sm:col-span-2" : ""} ${className}`}>{label}{children}</label>;
 }
 
 /** A dropdown with a blank first option. */
