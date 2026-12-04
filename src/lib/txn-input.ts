@@ -1,6 +1,6 @@
 // Checks submitted form fields against the M2 rules before saving.
 // Strict (Colby, Dec 4): a field that doesn't belong to the type is an error, not silently dropped.
-import { parseCents } from "./money";
+import { centsToInput, parseCents } from "./money";
 
 export const TXN_TYPES = ["expense", "income", "transfer", "reimbursement"] as const;
 export const INCOME_SOURCES = ["job", "financial_aid", "family", "other"] as const;
@@ -19,6 +19,7 @@ export type TxnInput = {
   reimbursesId: string | null;
   owedCents: number | null;
   owedBy: string | null;
+  splitPeople: number | null;
 };
 
 // Which type each optional field belongs to. A filled field outside its type is rejected.
@@ -30,6 +31,7 @@ const ONLY_FOR: Record<string, TxnType[]> = {
   reimbursesId: ["reimbursement"],
   owed: ["expense"],
   owedBy: ["expense"],
+  people: ["expense"],
 };
 
 type Result = { ok: true; value: TxnInput } | { ok: false; error: string };
@@ -71,6 +73,12 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
   if (owed && (!owedCents || owedCents > amountCents))
     return fail("Owed must be more than $0 and at most the amount.");
 
+  // Kept even if "owed" was then typed by hand (Colby, Dec 4), so editing shows the head count again.
+  const people = get("people");
+  const splitPeople = people ? Number(people) : null;
+  if (people && (!owedCents || !Number.isInteger(splitPeople) || splitPeople! < 2))
+    return fail("A split needs 2+ people and an owed amount.");
+
   return {
     ok: true,
     value: {
@@ -80,6 +88,7 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
       reimbursesId: get("reimbursesId"),
       owedCents,
       owedBy: get("owedBy"),
+      splitPeople,
     },
   };
 }
@@ -87,4 +96,18 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
 /** "2026-12-04" is real; "2026-13-45" is not (round-trips through Date). */
 function isRealDate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+}
+
+/** The reverse of parseTxnInput: a saved row back into form fields (empty ones left out). */
+export function toFields(t: TxnInput): Record<string, string> {
+  const raw: Record<string, string | null> = {
+    type: t.type, date: t.date, amount: centsToInput(t.amountCents),
+    accountId: t.accountId, toAccountId: t.toAccountId,
+    categoryId: t.categoryId, subcategoryId: t.subcategoryId,
+    description: t.description, incomeSource: t.incomeSource, reimbursesId: t.reimbursesId,
+    owed: t.owedCents == null ? null : centsToInput(t.owedCents), owedBy: t.owedBy,
+    split: t.owedCents == null ? null : "1", // ticks "Split with others" so the owed fields show
+    people: t.splitPeople?.toString() ?? null,
+  };
+  return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => !!e[1]));
 }

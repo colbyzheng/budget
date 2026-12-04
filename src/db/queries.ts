@@ -1,10 +1,12 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { TxnInput } from "@/lib/txn-input";
+import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
+import { monthRange, type Filters } from "@/lib/filters";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
@@ -41,16 +43,42 @@ export async function getEntryOptions(userId: string) {
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[] };
 }
 
-/** Newest transactions with account/category names, for the "Recent" list. */
-export async function recentTransactions(userId: string, limit = 25) {
+/** Turns table filters into SQL conditions (all must match). */
+function filterWhere(userId: string, f: Filters) {
+  const range = f.month ? monthRange(f.month) : null;
+  const when = (on: unknown, cond: () => SQL | undefined) => (on ? cond() : undefined);
+  return and(
+    eq(transaction.userId, userId),
+    when(range, () => gte(transaction.date, range![0])),
+    when(range, () => lt(transaction.date, range![1])),
+    when(f.accountId, () => or(eq(transaction.accountId, f.accountId!), eq(transaction.toAccountId, f.accountId!))),
+    when(f.categoryId, () => eq(transaction.categoryId, f.categoryId!)),
+    when(f.subcategoryId, () => eq(transaction.subcategoryId, f.subcategoryId!)),
+    when(f.type, () => eq(transaction.type, f.type!)),
+    // Escape % and _ so they match literally, not as wildcards.
+    when(f.q, () => ilike(transaction.description, `%${f.q!.replace(/[\\%_]/g, "\\$&")}%`)),
+  );
+}
+
+/** Newest matching transactions: every editable field plus display names, for the table. */
+export async function listTransactions(userId: string, filters: Filters = {}, limit = 200) {
   const to = alias(moneyAccount, "to_account"); // accounts joined twice: From and To
   return db
     .select({
       id: transaction.id,
       date: transaction.date,
-      type: transaction.type,
       amountCents: transaction.amountCents,
+      type: transaction.type,
+      accountId: transaction.accountId,
+      toAccountId: transaction.toAccountId,
+      categoryId: transaction.categoryId,
+      subcategoryId: transaction.subcategoryId,
       description: transaction.description,
+      incomeSource: transaction.incomeSource,
+      reimbursesId: transaction.reimbursesId,
+      owedCents: transaction.owedCents,
+      owedBy: transaction.owedBy,
+      splitPeople: transaction.splitPeople,
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,
@@ -59,10 +87,11 @@ export async function recentTransactions(userId: string, limit = 25) {
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .leftJoin(to, eq(to.id, transaction.toAccountId))
     .leftJoin(category, eq(category.id, transaction.categoryId))
-    .where(eq(transaction.userId, userId))
+    .where(filterWhere(userId, filters))
     .orderBy(desc(transaction.date), desc(transaction.createdAt))
     .limit(limit);
 }
+export type TableRow = Awaited<ReturnType<typeof listTransactions>>[number];
 
 /** How many of these ids exist in `table` AND belong to this user. */
 async function countOwned(
@@ -93,4 +122,84 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
 
 export async function insertTransaction(userId: string, t: TxnInput) {
   await db.insert(transaction).values({ ...t, userId, source: "manual" });
+  return true;
+}
+
+/** Overwrite one of this user's transactions. False if it isn't theirs.
+ *  If it stops being an expense, reimbursements pointing at it are unlinked (Colby, Dec 4). */
+export async function updateTransaction(userId: string, id: string, t: TxnInput) {
+  const mine = and(eq(transaction.userId, userId), eq(transaction.id, id));
+  return db.transaction(async (tx) => {
+    const updated = await tx.update(transaction).set({ ...t, updatedAt: new Date() }).where(mine).returning({ id: transaction.id });
+    if (!updated.length) return false;
+    if (t.type !== "expense")
+      await tx.update(transaction).set({ reimbursesId: null })
+        .where(and(eq(transaction.userId, userId), eq(transaction.reimbursesId, id)));
+    return true;
+  });
+}
+
+/** True if every id in the bulk patch is this user's (subcategory must sit under the category). */
+export async function ownsPatch(userId: string, p: BulkPatch): Promise<boolean> {
+  const one = (n: number) => n === 1;
+  const checks: Promise<boolean>[] = [];
+  if (p.accountId) checks.push(countOwned(moneyAccount, userId, [p.accountId]).then(one));
+  if (p.categoryId) checks.push(countOwned(category, userId, [p.categoryId]).then(one));
+  if (p.subcategoryId)
+    checks.push(countOwned(subcategory, userId, [p.subcategoryId], eq(subcategory.categoryId, p.categoryId ?? "")).then(one));
+  return (await Promise.all(checks)).every(Boolean);
+}
+
+/** Apply one patch to many rows, all or nothing (Colby, Dec 4). Returns an error message or null. */
+export async function bulkUpdate(userId: string, ids: string[], patch: BulkPatch): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: transaction.id, type: transaction.type, toAccountId: transaction.toAccountId,
+        categoryId: transaction.categoryId, date: transaction.date, description: transaction.description })
+      .from(transaction)
+      .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
+    if (rows.length !== ids.length) return "Some selected transactions no longer exist.";
+
+    const bad = bulkConflicts(rows, patch);
+    if (bad.length)
+      return `${bad.length} row(s) can't take this change: ${bad.map((r) => `${r.date} ${r.description || r.type}`).join(", ")}. Deselect them and retry.`;
+
+    await tx.update(transaction)
+      .set({
+        ...patch,
+        // A new category without a subcategory clears the old one (no Boba under Transport).
+        ...(patch.categoryId && !patch.subcategoryId && { subcategoryId: null }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
+    return null;
+  });
+}
+
+/** What Undo needs to put a deleted transaction back exactly: the row, and the reimbursements that pointed
+ *  at it (the delete unlinked them via "set null"). Tags aren't in the UI yet, so they aren't kept. */
+export type DeletedTxn = { row: typeof transaction.$inferSelect; childIds: string[] };
+
+export async function deleteTransaction(userId: string, id: string): Promise<DeletedTxn | null> {
+  const mine = (tid: SQL) => and(eq(transaction.userId, userId), tid);
+  return db.transaction(async (tx) => {
+    const children = await tx.select({ id: transaction.id }).from(transaction).where(mine(eq(transaction.reimbursesId, id)));
+    const [row] = await tx.delete(transaction).where(mine(eq(transaction.id, id))).returning();
+    return row ? { row, childIds: children.map((c) => c.id) } : null;
+  });
+}
+
+/** Undo: re-insert with the same id (and createdAt, so it sorts where it was), then relink its
+ *  reimbursements, but only ones that are still the user's and still unlinked. */
+export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnInput) {
+  return db.transaction(async (tx) => {
+    await tx.insert(transaction).values({
+      ...t, userId, id: d.row.id, createdAt: new Date(d.row.createdAt), source: d.row.source, externalId: d.row.externalId,
+    });
+    if (d.childIds.length)
+      await tx.update(transaction).set({ reimbursesId: d.row.id, updatedAt: new Date() }).where(and(
+        eq(transaction.userId, userId), inArray(transaction.id, d.childIds),
+        eq(transaction.type, "reimbursement"), isNull(transaction.reimbursesId)));
+    return true;
+  });
 }

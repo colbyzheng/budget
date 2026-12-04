@@ -1,0 +1,2 @@
+ALTER TABLE "transaction" ADD COLUMN "split_people" integer;--> statement-breakpoint
+ALTER TABLE "transaction" ADD CONSTRAINT "split_people_valid" CHECK ("transaction"."split_people" is null or ("transaction"."owed_cents" is not null and "transaction"."split_people" >= 2));

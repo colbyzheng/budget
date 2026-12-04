@@ -28,7 +28,7 @@ Doubles as a public resume project.
 - Fields: date, amount (integer cents), type, account, category, subcategory, tags, description,
   `source` (manual / import / sync), `external_id` (for sync dedupe later).
 - Amounts are always positive; `type` gives the direction. A transfer is one row with `account_id` → `to_account_id`.
-- An expense can carry `owed_cents` + `owed_by` (someone owes you part of it). Who owes me = owed minus linked reimbursements.
+- An expense can carry `owed_cents` + `owed_by` (someone owes you part of it). Who owes me = owed minus linked reimbursements, never below $0 (overpaying is allowed and counts as goodwill).
 - **Types**
   - `expense`: counts toward spending.
   - `income`: has a source (Job, Financial aid, Family, Other).

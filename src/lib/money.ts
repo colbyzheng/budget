@@ -19,3 +19,14 @@ export function splitOwed(amountCents: number, people: number): number {
   if (!Number.isInteger(people) || people < 2) return 0;
   return Math.floor((amountCents * (people - 1)) / people);
 }
+
+/** 666 -> "6.66" (what goes back into an input box). */
+export function centsToInput(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+/** How an amount reads in lists: expense −, transfer no sign, income/reimbursement +. */
+export function signedAmount(type: string, cents: number): string {
+  const sign = type === "expense" ? "−" : type === "transfer" ? "" : "+";
+  return sign + formatCents(cents);
+}

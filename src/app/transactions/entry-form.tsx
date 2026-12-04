@@ -1,9 +1,9 @@
 "use client";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { formatCents, parseCents, splitOwed } from "@/lib/money";
+import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
 import { rankParents, type OwedExpense } from "@/lib/parents";
 import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
-import { createTransaction, type ActionState } from "./actions";
+import { createTransaction, updateTransaction, type ActionState } from "./actions";
 
 type Opt = { id: string; name: string };
 type Props = {
@@ -12,6 +12,9 @@ type Props = {
   subcategories: (Opt & { categoryId: string })[];
   owed: OwedExpense[];
   today: string;
+  // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
+  editing?: { id: string; fields: Record<string, string> };
+  onDone?: () => void;
 };
 
 // Cleared after each save (unique per receipt). Everything else stays for the next entry (Colby, Dec 4).
@@ -19,13 +22,14 @@ const PER_RECEIPT = ["amount", "description", "split", "people", "owed", "owedBy
 
 const inputCls = "w-full rounded border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
 
-export function EntryForm({ accounts, categories, subcategories, owed, today }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, today, editing, onDone }: Props) {
   const blank = { type: "expense", date: today };
-  const [v, setV] = useState<Record<string, string>>(blank);
+  const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, data) => {
-    const result = await createTransaction(prev, data);
-    // Clear only after a successful save, so a failed save keeps what you typed.
-    if (result?.ok) setV((old) => ({ ...old, ...Object.fromEntries(PER_RECEIPT.map((k) => [k, ""])) }));
+    const result = editing ? await updateTransaction(editing.id, prev, data) : await createTransaction(prev, data);
+    // Only on success, so a failed save keeps what you typed. Edit closes; Add clears the per-receipt fields.
+    if (result?.ok && editing) onDone?.();
+    else if (result?.ok) setV((old) => ({ ...old, ...Object.fromEntries(PER_RECEIPT.map((k) => [k, ""])) }));
     return result;
   }, null);
 
@@ -37,7 +41,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
       // Changing the amount or head count re-fills "owed"; typing in "owed" directly overrides it.
       if ((name === "amount" || name === "people") && next.split) {
         const owed = splitOwed(parseCents(next.amount ?? "") ?? 0, Number(next.people));
-        next.owed = owed ? (owed / 100).toFixed(2) : "";
+        next.owed = owed ? centsToInput(owed) : "";
       }
       return next;
     });
@@ -56,7 +60,12 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
   }
 
   const subs = subcategories.filter((s) => s.categoryId === v.categoryId);
-  const parents = rankParents(owed, parseCents(v.amount ?? "") ?? 0);
+  // When editing a reimbursement, don't count its own saved amount against its parent,
+  // or a fully repaid parent would vanish from the list and saving would silently unlink it.
+  const ownCents = parseCents(editing?.fields.amount ?? "") ?? 0;
+  const owedNow = owed.map((p) =>
+    p.id === editing?.fields.reimbursesId ? { ...p, reimbursedCents: p.reimbursedCents - ownCents } : p);
+  const parents = rankParents(owedNow, parseCents(v.amount ?? "") ?? 0);
 
   return (
     <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -124,10 +133,11 @@ export function EntryForm({ accounts, categories, subcategories, owed, today }: 
       <div className="flex items-center gap-3 sm:col-span-2">
         <button type="submit" disabled={pending}
           className="rounded bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-black">
-          {pending ? "Saving…" : "Add"}
+          {pending ? "Saving…" : editing ? "Save" : "Add"}
         </button>
-        <button type="button" onClick={() => setV({ ...blank, type })} className="rounded border border-zinc-300 px-4 py-2 dark:border-zinc-700">
-          Clear
+        <button type="button" onClick={editing ? onDone : () => setV({ ...blank, type })}
+          className="rounded border border-zinc-300 px-4 py-2 dark:border-zinc-700">
+          {editing ? "Cancel" : "Clear"}
         </button>
         {state && (
           <p role="status" className={`text-sm ${state.ok ? "text-emerald-600" : "text-red-600"}`}>{state.message}</p>
