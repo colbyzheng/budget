@@ -5,6 +5,9 @@ import { patchError, type BulkPatch } from "@/lib/bulk";
 import { requireUserId } from "@/lib/session";
 import { parseTxnInput, toFields, type TxnInput } from "@/lib/txn-input";
 
+// The Add panel is on every page, so a write refreshes them all (layout and everything under it).
+const refresh = () => revalidatePath("/", "layout");
+
 export type ActionState = { ok: boolean; message: string } | null;
 
 /** Shared by create and edit: who → valid? → yours? → write → refresh. */
@@ -20,7 +23,7 @@ async function save(formData: FormData, write: (userId: string, t: TxnInput) => 
     console.error("save transaction failed", e);
     return { ok: false, message: "Couldn't save. Check the fields and try again." };
   }
-  revalidatePath("/transactions");
+  refresh();
   return { ok: true, message: "Saved." };
 }
 
@@ -46,7 +49,7 @@ export async function bulkEditTransactions(ids: string[], patch: BulkPatch): Pro
   const err = patchError(clean) ?? ((await ownsPatch(userId, clean)) ? null : "Unknown account or category.")
     ?? (await bulkUpdate(userId, [...new Set(ids)], clean));
   if (err) return { ok: false, message: err };
-  revalidatePath("/transactions");
+  refresh();
   return { ok: true, message: `Updated ${new Set(ids).size} transaction(s).` };
 }
 
@@ -55,7 +58,7 @@ export async function deleteTransaction(id: string): Promise<ActionState & { und
   const userId = await requireUserId();
   const undo = typeof id === "string" ? await deleteRow(userId, id) : null;
   if (!undo) return { ok: false, message: "Transaction not found." };
-  revalidatePath("/transactions");
+  refresh();
   return { ok: true, message: "Deleted.", undo };
 }
 

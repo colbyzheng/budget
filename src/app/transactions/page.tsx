@@ -4,7 +4,6 @@ import { getEntryOptions, listTransactions } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
 import { parseFilters } from "@/lib/filters";
 import { requireUserId } from "@/lib/session";
-import { EntryForm } from "./entry-form";
 import { FilterBar } from "./filter-bar";
 import { TransactionTable } from "./transaction-table";
 
@@ -18,8 +17,6 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
   const today = todayLocal();
   return (
     <>
-      <EntryForm {...options} today={today} />
-      <h2 className="mb-1 mt-10 text-lg font-semibold">All transactions</h2>
       <FilterBar filters={filters} {...options} />
       {/* key: a new filter remounts the table, which clears any ticked rows (Colby, Dec 4) */}
       <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} today={today} />
