@@ -35,3 +35,15 @@ export function monthRange(month: string): [string, string] {
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   return [`${month}-01`, `${next}-01`];
 }
+
+/** Month choices for the filter, newest first: `count` months ending at today's, e.g. "2026-12" → "Dec 2026". */
+export function recentMonths(today: string, count = 24): { id: string; name: string }[] {
+  const [y, m] = today.split("-").map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1)); // Date rolls Jan − 1 back to Dec of last year
+    return {
+      id: d.toISOString().slice(0, 7),
+      name: d.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }),
+    };
+  });
+}

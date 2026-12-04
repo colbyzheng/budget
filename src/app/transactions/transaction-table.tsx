@@ -6,6 +6,7 @@ import { toFields } from "@/lib/txn-input";
 import { bulkEditTransactions, deleteTransaction, undoDelete, updateTransaction, type ActionState } from "./actions";
 import { EntryForm } from "./entry-form";
 import { Modal } from "./modal";
+import { box, dock, floatingBar } from "./ui";
 
 type Opt = { id: string; name: string };
 type Kind = "text" | "date" | "amount" | Opt[]; // an Opt[] means "dropdown with these choices"
@@ -106,16 +107,18 @@ export function TransactionTable({ rows, ...formProps }: Props) {
   if (rows.length === 0) return <p className="text-zinc-500">No transactions yet.</p>;
   return (
     <div>
+      <div className={dock}>
       {selected.size > 0 && (
         <BulkBar count={selected.size} accounts={accounts} categories={categories} subcategories={subcategories}
           onApply={applyBulk} onCancel={() => setSelected(new Set())} />
       )}
       {undo && (
-        <div className="mb-2 flex items-center gap-3 rounded bg-zinc-900 px-3 py-2 text-sm text-white dark:bg-white dark:text-black">
+        <div className={`${floatingBar} gap-3 bg-zinc-900 text-white dark:bg-white dark:text-black`}>
           Deleted &ldquo;{undo.label}&rdquo;.
           <button type="button" onClick={() => restore(undo.d)} className="font-semibold underline">Undo</button>
         </div>
       )}
+      </div>
       <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-emerald-600" : "text-red-600"}`}>
         {pending ? "Saving…" : status?.message}
       </p>
@@ -169,13 +172,13 @@ function BulkBar({ count, accounts, categories, subcategories, onApply, onCancel
     setPatch((p) => ({ ...p, [k]: v, ...(k === "categoryId" && { subcategoryId: "" }) }));
   const subs = subcategories.filter((s) => s.categoryId === patch.categoryId);
   const pick = (k: keyof typeof patch, label: string, opts: Opt[]) => (
-    <select value={patch[k]} onChange={(e) => set(k, e.target.value)} className={cellInput + " w-auto"}>
+    <select value={patch[k]} onChange={(e) => set(k, e.target.value)} className={box}>
       <option value="">{label}</option>
       {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>
   );
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-2 rounded border border-zinc-300 p-2 text-sm dark:border-zinc-700">
+    <div className={`${floatingBar} border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-950`}>
       <span className="font-medium">{count} selected:</span>
       {pick("accountId", "Account…", accounts)}
       {pick("categoryId", "Category…", categories)}

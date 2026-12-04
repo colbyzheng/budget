@@ -17,7 +17,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
   const today = todayLocal();
   return (
     <>
-      <FilterBar filters={filters} {...options} />
+      <FilterBar filters={filters} today={today} {...options} />
       {/* key: a new filter remounts the table, which clears any ticked rows (Colby, Dec 4) */}
       <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} today={today} />
     </>

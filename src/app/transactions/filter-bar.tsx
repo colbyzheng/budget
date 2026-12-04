@@ -1,16 +1,15 @@
 "use client";
 import Form from "next/form";
 import { useState } from "react";
-import type { Filters } from "@/lib/filters";
+import { recentMonths, type Filters } from "@/lib/filters";
 import { TXN_TYPES } from "@/lib/txn-input";
+import { box } from "./ui";
 
 type Opt = { id: string; name: string };
-type Props = { filters: Filters; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[] };
-
-const box = "rounded border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700";
+type Props = { filters: Filters; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[] };
 
 /** Filters live in the address (?month=…&account=…). Changing one re-submits, so the server re-queries. */
-export function FilterBar({ filters, accounts, categories, subcategories }: Props) {
+export function FilterBar({ filters, today, accounts, categories, subcategories }: Props) {
   const [categoryId, setCategoryId] = useState(filters.categoryId ?? "");
   const submit = (e: { currentTarget: { form: HTMLFormElement | null } }) => e.currentTarget.form?.requestSubmit();
   const pick = (name: string, label: string, opts: Opt[], value?: string) => (
@@ -22,7 +21,7 @@ export function FilterBar({ filters, accounts, categories, subcategories }: Prop
   const subs = subcategories.filter((s) => s.categoryId === categoryId);
   return (
     <Form action="/transactions" className="mb-3 flex flex-wrap items-center gap-2">
-      <input type="month" name="month" defaultValue={filters.month} onChange={submit} className={box} />
+      {pick("month", "All months", recentMonths(today), filters.month)}
       {pick("account", "All accounts", accounts, filters.accountId)}
       {pick("type", "All types", TXN_TYPES.map((t) => ({ id: t, name: t })), filters.type)}
       <select name="category" value={categoryId} className={box}
