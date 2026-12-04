@@ -176,10 +176,30 @@ export async function bulkUpdate(userId: string, ids: string[], patch: BulkPatch
   });
 }
 
-/** Deletes the user's rows among `ids`. Their reimbursements stay, unlinked (FK: set null). Returns how many went. */
-export async function deleteTransactions(userId: string, ids: string[]): Promise<number> {
-  const gone = await db.delete(transaction)
-    .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)))
-    .returning({ id: transaction.id });
-  return gone.length;
+/** What Undo needs to put a deleted transaction back exactly: the row, and the reimbursements that pointed
+ *  at it (the delete unlinked them via "set null"). Tags aren't in the UI yet, so they aren't kept. */
+export type DeletedTxn = { row: typeof transaction.$inferSelect; childIds: string[] };
+
+export async function deleteTransaction(userId: string, id: string): Promise<DeletedTxn | null> {
+  const mine = (tid: SQL) => and(eq(transaction.userId, userId), tid);
+  return db.transaction(async (tx) => {
+    const children = await tx.select({ id: transaction.id }).from(transaction).where(mine(eq(transaction.reimbursesId, id)));
+    const [row] = await tx.delete(transaction).where(mine(eq(transaction.id, id))).returning();
+    return row ? { row, childIds: children.map((c) => c.id) } : null;
+  });
+}
+
+/** Undo: re-insert with the same id (and createdAt, so it sorts where it was), then relink its
+ *  reimbursements, but only ones that are still the user's and still unlinked. */
+export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnInput) {
+  return db.transaction(async (tx) => {
+    await tx.insert(transaction).values({
+      ...t, userId, id: d.row.id, createdAt: new Date(d.row.createdAt), source: d.row.source, externalId: d.row.externalId,
+    });
+    if (d.childIds.length)
+      await tx.update(transaction).set({ reimbursesId: d.row.id, updatedAt: new Date() }).where(and(
+        eq(transaction.userId, userId), inArray(transaction.id, d.childIds),
+        eq(transaction.type, "reimbursement"), isNull(transaction.reimbursesId)));
+    return true;
+  });
 }

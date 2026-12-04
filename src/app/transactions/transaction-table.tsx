@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
-import type { TableRow } from "@/db/queries";
+import { useState, useTransition } from "react";
+import type { DeletedTxn, TableRow } from "@/db/queries";
 import { signedAmount } from "@/lib/money";
 import { toFields } from "@/lib/txn-input";
-import { bulkEditTransactions, deleteTransactions, updateTransaction, type ActionState } from "./actions";
+import { bulkEditTransactions, deleteTransaction, undoDelete, updateTransaction, type ActionState } from "./actions";
 import { EntryForm } from "./entry-form";
 import { Modal } from "./modal";
 
@@ -17,9 +17,7 @@ const cellInput = "w-full rounded border border-zinc-400 bg-transparent px-1 py-
 // Everything the entry form needs (for the ⋯ pop-up), plus the rows.
 type Props = { rows: TableRow[] } & Omit<React.ComponentProps<typeof EntryForm>, "editing" | "onDone">;
 
-const UNDO_MS = 5000;
-
-export function TransactionTable({ rows: allRows, ...formProps }: Props) {
+export function TransactionTable({ rows, ...formProps }: Props) {
   const { accounts, categories, subcategories } = formProps;
   const [open, setOpen] = useState<TableRow | null>(null); // the row in the ⋯ pop-up
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
@@ -27,39 +25,21 @@ export function TransactionTable({ rows: allRows, ...formProps }: Props) {
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Delete = hide now, really delete after UNDO_MS. Undo just cancels the timer, so nothing
-  // (like a reimbursement's link) is ever lost and rebuilt (Colby, Dec 4).
-  const [trash, setTrash] = useState<string[]>([]);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const waiting = useRef<string[]>([]); // ids whose timer hasn't fired yet
-  const rows = allRows.filter((r) => !trash.includes(r.id));
+  // Delete right away; keep what was deleted so Undo can put it back, links included (Colby, Dec 4).
+  const [undo, setUndo] = useState<{ d: DeletedTxn; label: string } | null>(null);
 
-  function flush(ids: string[]) {
-    waiting.current = [];
+  function remove(row: TableRow) {
+    setSelected((old) => new Set([...old].filter((x) => x !== row.id)));
     startTransition(async () => {
-      const result = await deleteTransactions(ids);
-      setStatus(result);
-      setTrash((t) => t.filter((id) => !ids.includes(id))); // on failure the rows come back
+      const result = await deleteTransaction(row.id);
+      setStatus(result.ok ? null : result); // success shows the Undo bar instead
+      if (result.undo) setUndo({ d: result.undo, label: row.description || row.type });
     });
   }
-  function remove(id: string) {
-    const ids = [...trash, id]; // deleting again within the window restarts it for the whole batch
-    setTrash(ids);
-    setSelected((old) => new Set([...old].filter((x) => x !== id)));
-    waiting.current = ids;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => flush(ids), UNDO_MS);
+  function restore(d: DeletedTxn) {
+    setUndo(null);
+    startTransition(async () => setStatus(await undoDelete(d)));
   }
-  function undo() {
-    clearTimeout(timer.current);
-    waiting.current = [];
-    setTrash([]);
-  }
-  // Leaving the table (a filter change remounts it) ends the window early: finish the delete.
-  useEffect(() => () => {
-    clearTimeout(timer.current);
-    if (waiting.current.length) void deleteTransactions(waiting.current);
-  }, []);
 
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const toggle = (id: string) =>
@@ -130,10 +110,10 @@ export function TransactionTable({ rows: allRows, ...formProps }: Props) {
         <BulkBar count={selected.size} accounts={accounts} categories={categories} subcategories={subcategories}
           onApply={applyBulk} onCancel={() => setSelected(new Set())} />
       )}
-      {trash.length > 0 && (
+      {undo && (
         <div className="mb-2 flex items-center gap-3 rounded bg-zinc-900 px-3 py-2 text-sm text-white dark:bg-white dark:text-black">
-          Deleted {trash.length} transaction(s).
-          <button type="button" onClick={undo} className="font-semibold underline">Undo</button>
+          Deleted &ldquo;{undo.label}&rdquo;.
+          <button type="button" onClick={() => restore(undo.d)} className="font-semibold underline">Undo</button>
         </div>
       )}
       <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-emerald-600" : "text-red-600"}`}>
@@ -161,7 +141,7 @@ export function TransactionTable({ rows: allRows, ...formProps }: Props) {
                   <td className="whitespace-nowrap px-1">
                     <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
                       className="rounded px-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">⋯</button>
-                    <button type="button" aria-label="Delete" onClick={() => remove(r.id)}
+                    <button type="button" aria-label="Delete" onClick={() => remove(r)}
                       className="rounded px-2 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950">✕</button>
                   </td>
                 </tr>

@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { bulkUpdate, deleteTransactions as deleteRows, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
 import { patchError, type BulkPatch } from "@/lib/bulk";
 import { requireUserId } from "@/lib/session";
-import { parseTxnInput, type TxnInput } from "@/lib/txn-input";
+import { parseTxnInput, toFields, type TxnInput } from "@/lib/txn-input";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -33,14 +33,11 @@ export async function updateTransaction(id: string, _prev: ActionState, formData
   return save(formData, (userId, t) => updateRow(userId, id, t), id);
 }
 
-// Table actions are called directly (not through a form), so check the input's shape too.
-const badIds = (ids: unknown) =>
-  !Array.isArray(ids) || ids.length === 0 || ids.length > 500 || !ids.every((x) => typeof x === "string");
-const BAD_IDS: ActionState = { ok: false, message: "Select between 1 and 500 transactions." };
-
+/** Bulk edit from the table. Called directly (not a form), so check the input's shape too. */
 export async function bulkEditTransactions(ids: string[], patch: BulkPatch): Promise<ActionState> {
   const userId = await requireUserId();
-  if (badIds(ids)) return BAD_IDS;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500 || !ids.every((x) => typeof x === "string"))
+    return { ok: false, message: "Select between 1 and 500 transactions." };
   const clean: BulkPatch = {
     accountId: patch?.accountId || undefined,
     categoryId: patch?.categoryId || undefined,
@@ -53,11 +50,22 @@ export async function bulkEditTransactions(ids: string[], patch: BulkPatch): Pro
   return { ok: true, message: `Updated ${new Set(ids).size} transaction(s).` };
 }
 
-/** Runs after the table's 5-second Undo window (Colby, Dec 4). Only the user's own rows are deleted. */
-export async function deleteTransactions(ids: string[]): Promise<ActionState> {
+/** Deletes right away; the table keeps `undo` so the Undo button can put it back (Colby, Dec 4). */
+export async function deleteTransaction(id: string): Promise<ActionState & { undo?: DeletedTxn }> {
   const userId = await requireUserId();
-  if (badIds(ids)) return BAD_IDS;
-  const n = await deleteRows(userId, [...new Set(ids)]);
+  const undo = typeof id === "string" ? await deleteRow(userId, id) : null;
+  if (!undo) return { ok: false, message: "Transaction not found." };
   revalidatePath("/transactions");
-  return n ? { ok: true, message: `Deleted ${n} transaction(s).` } : { ok: false, message: "Transaction not found." };
+  return { ok: true, message: "Deleted.", undo };
+}
+
+/** Undo. The browser sends back what delete returned, so it could be altered: run it through the
+ *  same checks as a new entry (save), then restore it under its old id. */
+export async function undoDelete(d: DeletedTxn): Promise<ActionState> {
+  if (typeof d?.row?.id !== "string" || !Array.isArray(d.childIds)) return { ok: false, message: "Nothing to undo." };
+  const data = new FormData();
+  for (const [k, v] of Object.entries(toFields(d.row))) data.set(k, v);
+  const clean = { ...d, childIds: d.childIds.filter((x) => typeof x === "string").slice(0, 500) };
+  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id);
+  return result?.ok ? { ok: true, message: "Restored." } : result;
 }
