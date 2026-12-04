@@ -1,0 +1,9 @@
+// Money helpers. Amounts are integer cents everywhere (CLAUDE.md hard rule).
+
+/** "$12.50" -> 1250. null if it isn't digits with at most one dot and 2 decimals. */
+export function parseCents(input: string): number | null {
+  const s = input.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const [dollars, cents = ""] = s.split(".");
+  return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
+}
