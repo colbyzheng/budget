@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
@@ -39,6 +39,29 @@ export async function getEntryOptions(userId: string) {
       .groupBy(transaction.id),
   ]);
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[] };
+}
+
+/** Newest transactions with account/category names, for the "Recent" list. */
+export async function recentTransactions(userId: string, limit = 25) {
+  const to = alias(moneyAccount, "to_account"); // accounts joined twice: From and To
+  return db
+    .select({
+      id: transaction.id,
+      date: transaction.date,
+      type: transaction.type,
+      amountCents: transaction.amountCents,
+      description: transaction.description,
+      account: moneyAccount.name,
+      toAccount: to.name,
+      category: category.name,
+    })
+    .from(transaction)
+    .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
+    .leftJoin(to, eq(to.id, transaction.toAccountId))
+    .leftJoin(category, eq(category.id, transaction.categoryId))
+    .where(eq(transaction.userId, userId))
+    .orderBy(desc(transaction.date), desc(transaction.createdAt))
+    .limit(limit);
 }
 
 /** How many of these ids exist in `table` AND belong to this user. */
