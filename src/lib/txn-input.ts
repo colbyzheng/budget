@@ -19,6 +19,7 @@ export type TxnInput = {
   reimbursesId: string | null;
   owedCents: number | null;
   owedBy: string | null;
+  splitPeople: number | null;
 };
 
 // Which type each optional field belongs to. A filled field outside its type is rejected.
@@ -30,6 +31,7 @@ const ONLY_FOR: Record<string, TxnType[]> = {
   reimbursesId: ["reimbursement"],
   owed: ["expense"],
   owedBy: ["expense"],
+  people: ["expense"],
 };
 
 type Result = { ok: true; value: TxnInput } | { ok: false; error: string };
@@ -71,6 +73,12 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
   if (owed && (!owedCents || owedCents > amountCents))
     return fail("Owed must be more than $0 and at most the amount.");
 
+  // Kept even if "owed" was then typed by hand (Colby, Dec 4), so editing shows the head count again.
+  const people = get("people");
+  const splitPeople = people ? Number(people) : null;
+  if (people && (!owedCents || !Number.isInteger(splitPeople) || splitPeople! < 2))
+    return fail("A split needs 2+ people and an owed amount.");
+
   return {
     ok: true,
     value: {
@@ -80,6 +88,7 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
       reimbursesId: get("reimbursesId"),
       owedCents,
       owedBy: get("owedBy"),
+      splitPeople,
     },
   };
 }
@@ -97,6 +106,8 @@ export function toFields(t: TxnInput): Record<string, string> {
     categoryId: t.categoryId, subcategoryId: t.subcategoryId,
     description: t.description, incomeSource: t.incomeSource, reimbursesId: t.reimbursesId,
     owed: t.owedCents == null ? null : centsToInput(t.owedCents), owedBy: t.owedBy,
+    split: t.owedCents == null ? null : "1", // ticks "Split with others" so the owed fields show
+    people: t.splitPeople?.toString() ?? null,
   };
   return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => !!e[1]));
 }

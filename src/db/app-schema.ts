@@ -102,6 +102,8 @@ export const transaction = pgTable(
     }),
     owedCents: integer("owed_cents"),
     owedBy: text("owed_by"),
+    // Head count for an even split, so editing can show it again. Empty when "owed" was typed by hand.
+    splitPeople: integer("split_people"),
     source: txnSource("source").notNull().default("manual"),
     externalId: text("external_id"),
     ...timestamps,
@@ -126,6 +128,7 @@ export const transaction = pgTable(
       "owed_valid",
       sql`${t.owedCents} is null or (${t.type} = 'expense' and ${t.owedCents} > 0 and ${t.owedCents} <= ${t.amountCents})`,
     ),
+    check("split_people_valid", sql`${t.splitPeople} is null or (${t.owedCents} is not null and ${t.splitPeople} >= 2)`),
   ],
 ).enableRLS();
 

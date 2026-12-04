@@ -78,6 +78,7 @@ export async function listTransactions(userId: string, filters: Filters = {}, li
       reimbursesId: transaction.reimbursesId,
       owedCents: transaction.owedCents,
       owedBy: transaction.owedBy,
+      splitPeople: transaction.splitPeople,
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,

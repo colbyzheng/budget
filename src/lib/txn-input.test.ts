@@ -5,8 +5,8 @@ const expense = { type: "expense", date: "2026-12-04", amount: "60", accountId: 
 
 describe("parseTxnInput", () => {
   it("accepts a valid expense with an owed share", () => {
-    const r = parseTxnInput({ ...expense, owed: "20", owedBy: "Alex" });
-    expect(r).toMatchObject({ ok: true, value: { amountCents: 6000, owedCents: 2000, toAccountId: null } });
+    const r = parseTxnInput({ ...expense, owed: "25", owedBy: "Alex", people: "3" });
+    expect(r).toMatchObject({ ok: true, value: { amountCents: 6000, owedCents: 2500, splitPeople: 3, toAccountId: null } });
     // A saved row turned back into form fields parses to the same row (the table's edit path relies on this).
     if (r.ok) expect(parseTxnInput(toFields(r.value))).toEqual(r);
   });
