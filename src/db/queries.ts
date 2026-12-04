@@ -93,4 +93,19 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
 
 export async function insertTransaction(userId: string, t: TxnInput) {
   await db.insert(transaction).values({ ...t, userId, source: "manual" });
+  return true;
+}
+
+/** Overwrite one of this user's transactions. False if it isn't theirs.
+ *  If it stops being an expense, reimbursements pointing at it are unlinked (Colby, Dec 4). */
+export async function updateTransaction(userId: string, id: string, t: TxnInput) {
+  const mine = and(eq(transaction.userId, userId), eq(transaction.id, id));
+  return db.transaction(async (tx) => {
+    const updated = await tx.update(transaction).set({ ...t, updatedAt: new Date() }).where(mine).returning({ id: transaction.id });
+    if (!updated.length) return false;
+    if (t.type !== "expense")
+      await tx.update(transaction).set({ reimbursesId: null })
+        .where(and(eq(transaction.userId, userId), eq(transaction.reimbursesId, id)));
+    return true;
+  });
 }
