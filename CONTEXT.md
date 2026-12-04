@@ -32,6 +32,7 @@ import. v2 = automatic bank sync.
 ## File map
 - Docs: `SPEC.md`, `PLAN.md`, `CLAUDE.md`, `CONTEXT.md`, `README.md`
 - `src/db/`: `index.ts` (Drizzle client), `schema.ts` (barrel), `auth-schema.ts` (Better Auth tables), `app-schema.ts` (9 app tables + check rules). Migrations in `drizzle/` (0001 applied to Supabase).
+- `src/app/transactions/` (entry form + recent list; `actions.ts` saves with an ownership check) · `src/db/queries.ts` (all queries take userId) · `src/lib/{money,txn-input,parents,dates,session}.ts`
 - `src/lib/balance.ts` (Colby's; account balance from transactions) · `scripts/seed.mjs` (`npm run db:seed`, idempotent upsert of accounts + categories)
 - `src/lib/auth.ts` (Better Auth server; allowlist hook), `auth-client.ts`, `allowlist.ts` (+ test)
 - `src/proxy.ts`: redirects signed-out visitors to `/sign-in` (Next 16 renamed middleware → proxy)
