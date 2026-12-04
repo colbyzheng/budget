@@ -7,3 +7,8 @@ export function parseCents(input: string): number | null {
   const [dollars, cents = ""] = s.split(".");
   return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
 }
+
+/** 2000 -> "$20.00" */
+export function formatCents(cents: number): string {
+  return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
