@@ -5,6 +5,7 @@ import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { TxnInput } from "@/lib/txn-input";
+import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
@@ -107,5 +108,42 @@ export async function updateTransaction(userId: string, id: string, t: TxnInput)
       await tx.update(transaction).set({ reimbursesId: null })
         .where(and(eq(transaction.userId, userId), eq(transaction.reimbursesId, id)));
     return true;
+  });
+}
+
+/** True if every id in the bulk patch is this user's (subcategory must sit under the category). */
+export async function ownsPatch(userId: string, p: BulkPatch): Promise<boolean> {
+  const one = (n: number) => n === 1;
+  const checks: Promise<boolean>[] = [];
+  if (p.accountId) checks.push(countOwned(moneyAccount, userId, [p.accountId]).then(one));
+  if (p.categoryId) checks.push(countOwned(category, userId, [p.categoryId]).then(one));
+  if (p.subcategoryId)
+    checks.push(countOwned(subcategory, userId, [p.subcategoryId], eq(subcategory.categoryId, p.categoryId ?? "")).then(one));
+  return (await Promise.all(checks)).every(Boolean);
+}
+
+/** Apply one patch to many rows, all or nothing (Colby, Dec 4). Returns an error message or null. */
+export async function bulkUpdate(userId: string, ids: string[], patch: BulkPatch): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: transaction.id, type: transaction.type, toAccountId: transaction.toAccountId,
+        categoryId: transaction.categoryId, date: transaction.date, description: transaction.description })
+      .from(transaction)
+      .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
+    if (rows.length !== ids.length) return "Some selected transactions no longer exist.";
+
+    const bad = bulkConflicts(rows, patch);
+    if (bad.length)
+      return `${bad.length} row(s) can't take this change: ${bad.map((r) => `${r.date} ${r.description || r.type}`).join(", ")}. Deselect them and retry.`;
+
+    await tx.update(transaction)
+      .set({
+        ...patch,
+        // A new category without a subcategory clears the old one (no Boba under Transport).
+        ...(patch.categoryId && !patch.subcategoryId && { subcategoryId: null }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
+    return null;
   });
 }

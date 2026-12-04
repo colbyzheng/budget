@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { insertTransaction, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { bulkUpdate, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { patchError, type BulkPatch } from "@/lib/bulk";
 import { requireUserId } from "@/lib/session";
 import { parseTxnInput, type TxnInput } from "@/lib/txn-input";
 
@@ -30,4 +31,21 @@ export async function createTransaction(_prev: ActionState, formData: FormData) 
 /** Bound to one id by the edit form: updateTransaction.bind(null, id). */
 export async function updateTransaction(id: string, _prev: ActionState, formData: FormData) {
   return save(formData, (userId, t) => updateRow(userId, id, t), id);
+}
+
+/** Bulk edit from the table. Called directly (not a form), so check the input's shape too. */
+export async function bulkEditTransactions(ids: string[], patch: BulkPatch): Promise<ActionState> {
+  const userId = await requireUserId();
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500 || !ids.every((x) => typeof x === "string"))
+    return { ok: false, message: "Select between 1 and 500 transactions." };
+  const clean: BulkPatch = {
+    accountId: patch?.accountId || undefined,
+    categoryId: patch?.categoryId || undefined,
+    subcategoryId: patch?.subcategoryId || undefined,
+  };
+  const err = patchError(clean) ?? ((await ownsPatch(userId, clean)) ? null : "Unknown account or category.")
+    ?? (await bulkUpdate(userId, [...new Set(ids)], clean));
+  if (err) return { ok: false, message: err };
+  revalidatePath("/transactions");
+  return { ok: true, message: `Updated ${new Set(ids).size} transaction(s).` };
 }
