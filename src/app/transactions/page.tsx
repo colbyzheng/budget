@@ -15,13 +15,14 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
   const userId = await requireUserId();
   const filters = parseFilters(await searchParams);
   const [options, rows] = await Promise.all([getEntryOptions(userId), listTransactions(userId, filters)]);
+  const today = todayLocal();
   return (
     <>
-      <EntryForm {...options} today={todayLocal()} />
+      <EntryForm {...options} today={today} />
       <h2 className="mb-1 mt-10 text-lg font-semibold">All transactions</h2>
       <FilterBar filters={filters} {...options} />
       {/* key: a new filter remounts the table, which clears any ticked rows (Colby, Dec 4) */}
-      <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} />
+      <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} today={today} />
     </>
   );
 }

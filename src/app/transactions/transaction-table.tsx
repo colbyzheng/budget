@@ -4,6 +4,8 @@ import type { TableRow } from "@/db/queries";
 import { signedAmount } from "@/lib/money";
 import { toFields } from "@/lib/txn-input";
 import { bulkEditTransactions, updateTransaction, type ActionState } from "./actions";
+import { EntryForm } from "./entry-form";
+import { Modal } from "./modal";
 
 type Opt = { id: string; name: string };
 type Kind = "text" | "date" | "amount" | Opt[]; // an Opt[] means "dropdown with these choices"
@@ -12,9 +14,12 @@ const cellInput = "w-full rounded border border-zinc-400 bg-transparent px-1 py-
 
 /** Click a cell to edit it in place. Enter/blur saves, Escape cancels. Every save goes through the
  *  same validation and ownership checks as the entry form. */
-type Props = { rows: TableRow[]; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[] };
+// Everything the entry form needs (for the ⋯ pop-up), plus the rows.
+type Props = { rows: TableRow[] } & Omit<React.ComponentProps<typeof EntryForm>, "editing" | "onDone">;
 
-export function TransactionTable({ rows, accounts, categories, subcategories }: Props) {
+export function TransactionTable({ rows, ...formProps }: Props) {
+  const { accounts, categories, subcategories } = formProps;
+  const [open, setOpen] = useState<TableRow | null>(null); // the row in the ⋯ pop-up
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
   const [status, setStatus] = useState<ActionState>(null);
   const [pending, startTransition] = useTransition();
@@ -97,7 +102,7 @@ export function TransactionTable({ rows, accounts, categories, subcategories }: 
           <thead className="text-left text-zinc-500">
             <tr><th className="w-8 px-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} /></th>
               <th className="px-2">Date</th><th className="px-2">Description</th><th className="px-2">Account</th>
-              <th className="px-2">Category</th><th className="px-2 text-right">Amount</th></tr>
+              <th className="px-2">Category</th><th className="px-2 text-right">Amount</th><th className="w-8" /></tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {rows.map((r) => {
@@ -111,12 +116,21 @@ export function TransactionTable({ rows, accounts, categories, subcategories }: 
                   {cell(r, "categoryId", r.category ?? "—", transfer ? null : categories)}
                   {cell(r, "amount", signedAmount(r.type, r.amountCents), "amount",
                     `text-right tabular-nums ${r.type === "expense" ? "" : transfer ? "text-zinc-500" : "text-emerald-600"}`)}
+                  <td className="px-1">
+                    <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
+                      className="rounded px-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">⋯</button>
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      {open && (
+        <Modal onClose={() => setOpen(null)}>
+          <EntryForm {...formProps} editing={{ id: open.id, fields: toFields(open) }} onDone={() => setOpen(null)} />
+        </Modal>
+      )}
     </div>
   );
 }
