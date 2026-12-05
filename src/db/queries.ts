@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
@@ -12,7 +13,8 @@ import { monthRange, type Filters } from "@/lib/filters";
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
 /** Everything the entry form's dropdowns need, loaded in parallel. */
-export async function getEntryOptions(userId: string) {
+// cache(): the layout (Add panel) and /transactions both ask for this; one DB trip per request.
+export const getEntryOptions = cache(async (userId: string) => {
   const reimb = alias(transaction, "reimb"); // the same table, joined to itself
   const lowerDesc = sql`lower(${transaction.description})`;
   const [accounts, categories, subcategories, owed, history] = await Promise.all([
@@ -54,7 +56,7 @@ export async function getEntryOptions(userId: string) {
       .orderBy(transaction.type, lowerDesc, desc(transaction.date), desc(transaction.createdAt)),
   ]);
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[] };
-}
+});
 
 /** Turns table filters into SQL conditions (all must match). */
 function filterWhere(userId: string, f: Filters) {

@@ -29,7 +29,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   const blank = { type: "expense", date: today };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(!!editing); // editing shows every field
   const extra = more ? "" : "max-sm:hidden";
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, data) => {
     const result = editing ? await updateTransaction(editing.id, prev, data) : await createTransaction(prev, data);
