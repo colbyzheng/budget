@@ -25,8 +25,8 @@ Candidate pieces for Colby to write: schema, balance computation.
 ## M3 — Entry
 Desktop form + editable table (multi-select bulk edit), phone quick-add, category auto-suggest.
 - ✅ Part 1 (#6): entry form + recent list at `/transactions`.
-- Part 2 (branch `m3-table`): `/transactions` becomes the full editable table (edit, delete, bulk edit); the entry form moves to a pop-up / side panel reachable from any page (Colby, Dec 4).
-- Part 3: phone quick-add + category suggest.
+- ✅ Part 2 (#8): `/transactions` becomes the full editable table (edit, delete, bulk edit); the entry form moves to a pop-up / side panel reachable from any page (Colby, Dec 4).
+- Part 3 (branch `m3-quick`): phone quick-add + category suggest + installable.
 Candidate for Colby: auto-suggest logic.
 
 ## M4 — Sheet import

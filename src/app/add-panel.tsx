@@ -8,6 +8,15 @@ import { Modal } from "./transactions/modal";
 export function AddPanel(props: React.ComponentProps<typeof EntryForm>) {
   const [open, setOpen] = useState(false);
 
+  // Opened from the home-screen icon (start_url "/?add=1"): show the panel, then tidy the address.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("add") !== "1") return;
+    setOpen(true); // eslint-disable-line react-hooks/set-state-in-effect -- reading the URL once on load
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url);
+  }, []);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement;

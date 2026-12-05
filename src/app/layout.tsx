@@ -20,6 +20,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Budget",
   description: "Personal finance tracker",
+  appleWebApp: { capable: true, title: "Budget" }, // opens full screen from the iPhone home screen
 };
 
 /** The + panel, only when signed in (never on /sign-in). */

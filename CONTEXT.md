@@ -10,7 +10,7 @@ Colby is replacing his Google Sheet budget tracker with a single-user Next.js + 
 import. v2 = automatic bank sync.
 
 ## Status
-- **Active:** M3 part 2 (branch `m3-table`): editable table, delete + Undo, Add panel. Part 1 merged in #6, M2 in #5. Migration 0002 (`split_people`) applied to the live DB. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
+- **Active:** M3 part 3 (branch `m3-quick`): phone quick-add, category suggest, installable (manifest + icons). Part 2 merged in #8, part 1 in #6, M2 in #5. Migration 0002 (`split_people`) applied to the live DB. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
 - **Done:** product and plan grilling (all decisions are in SPEC.md).
 - **Pairing:** Colby derives logic, Claude codes (CLAUDE.md). Colby wrote `src/lib/balance.ts`.
 - **Known drift:** live DB has RLS on all 13 tables, but migration 0000 doesn't enable it on the 4 Better Auth tables. Add a migration before any fresh rebuild.
@@ -33,7 +33,7 @@ import. v2 = automatic bank sync.
 ## File map
 - Docs: `SPEC.md`, `PLAN.md`, `CLAUDE.md`, `CONTEXT.md`, `README.md`
 - `src/db/`: `index.ts` (Drizzle client), `schema.ts` (barrel), `auth-schema.ts` (Better Auth tables), `app-schema.ts` (9 app tables + check rules). Migrations in `drizzle/` (0002 applied to Supabase).
-- `src/app/transactions/`: `page.tsx` (filters + table), `transaction-table.tsx` (click-to-edit cells, ⋯ full edit, ✕ delete + Undo, bulk bar), `entry-form.tsx` (add + edit mode), `filter-bar.tsx` (filters in the URL), `modal.tsx`, `ui.ts`, `actions.ts` (every write: validate → ownership → write → refresh all pages). `src/app/add-panel.tsx`: + / `n` panel in the root layout when signed in · `src/db/queries.ts` (all queries take userId) · `src/lib/{money,txn-input,parents,bulk,filters,dates,session}.ts`
+- `src/app/transactions/`: `page.tsx` (filters + table), `transaction-table.tsx` (click-to-edit cells, ⋯ full edit, ✕ delete + Undo, bulk bar), `entry-form.tsx` (add + edit mode), `filter-bar.tsx` (filters in the URL), `modal.tsx`, `ui.ts`, `actions.ts` (every write: validate → ownership → write → refresh all pages). `src/app/add-panel.tsx`: + / `n` panel in the root layout when signed in · `src/db/queries.ts` (all queries take userId) · `src/lib/{money,txn-input,parents,bulk,filters,suggest,dates,session,app-icon}.ts` · `src/app/{manifest,icon,apple-icon}.ts(x)`
 - `src/lib/balance.ts` (Colby's; account balance from transactions) · `scripts/seed.mjs` (`npm run db:seed`, idempotent upsert of accounts + categories)
 - `src/lib/auth.ts` (Better Auth server; allowlist hook), `auth-client.ts`, `allowlist.ts` (+ test)
 - `src/proxy.ts`: redirects signed-out visitors to `/sign-in` (Next 16 renamed middleware → proxy)
