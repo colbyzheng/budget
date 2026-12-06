@@ -1,5 +1,6 @@
 // M4: one row of the old Google Sheet → one transaction (Colby's rules, Dec 6). Names, not ids:
 // the import script looks the names up in the database afterwards.
+import { createHash } from "node:crypto";
 import type { TxnType } from "./txn-input";
 
 export type SheetRow = { date: string; price: string; type: string; form: string; description: string };
@@ -63,4 +64,16 @@ function toCents(s: string): { cents: number; negative: boolean; rounded: boolea
     negative: m[1] === "-",
     rounded: frac.length > 2 && /[1-9]/.test(frac.slice(2)),
   };
+}
+
+/** One id per row, built from what the row says, so re-running the import skips rows it already added.
+ *  Identical rows (two $2.90 Septa trips the same day) get #1, #2, so neither is mistaken for a repeat. */
+export function importIds(rows: MappedRow[]): string[] {
+  const seen = new Map<string, number>();
+  return rows.map((r) => {
+    const key = [r.date, r.amountCents, r.type, r.account, r.toAccount, r.category, r.description.toLowerCase()].join("|");
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return `sheet:${createHash("sha256").update(`${key}#${n}`).digest("hex").slice(0, 16)}`;
+  });
 }

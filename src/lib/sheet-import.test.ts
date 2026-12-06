@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { mapRow } from "./sheet-import";
+import { importIds, mapRow, type MappedRow } from "./sheet-import";
 
 // Made-up rows in the sheet's format (no real data in the repo).
 const row = (price: string, type: string, form = "Credit", description = "Test cafe") =>
@@ -14,4 +14,11 @@ it("maps expenses, paybacks, and investing rows", () => {
     { type: "transfer", account: "BofA Checking", toAccount: "Pibank HYSA", category: null });
   expect(mapRow(row("-$10.005", "Fun"))).toMatchObject({ amountCents: 1001, rounded: true });
   expect(mapRow(row("-$5.00", "Investing", "Debit", "Mystery"))).toHaveProperty("error");
+});
+
+it("gives identical rows different ids, and the same ids on a re-run", () => {
+  const septa = mapRow(row("-$2.90", "Transport")) as MappedRow;
+  const ids = importIds([septa, septa]);
+  expect(ids[0]).not.toBe(ids[1]);
+  expect(importIds([septa, septa])).toEqual(ids);
 });
