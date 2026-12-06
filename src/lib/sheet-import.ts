@@ -1,0 +1,66 @@
+// M4: one row of the old Google Sheet → one transaction (Colby's rules, Dec 6). Names, not ids:
+// the import script looks the names up in the database afterwards.
+import type { TxnType } from "./txn-input";
+
+export type SheetRow = { date: string; price: string; type: string; form: string; description: string };
+export type MappedRow = {
+  date: string; // YYYY-MM-DD
+  amountCents: number;
+  type: TxnType;
+  account: string;
+  toAccount: string | null;
+  category: string | null;
+  description: string;
+  rounded: boolean; // the sheet had a fraction of a cent (e.g. 577.748), so it was rounded
+};
+
+const CATEGORIES = ["Food", "Transport", "Event/Tickets", "Purchases", "Fun", "Subscriptions", "Gifts"];
+// "Form of Transaction" → account. The sheet only says "Credit", not which card.
+const FORMS: Record<string, string> = {
+  Credit: "Credit (unspecified)", Debit: "BofA Checking", Cash: "Cash", WBL: "WBL (ClinCard)",
+};
+// "Investing" rows are transfers; the description names where the money went.
+const INVEST_TO: [RegExp, string][] = [[/hysa/i, "Pibank HYSA"], [/brok/i, "Fidelity Brokerage"], [/roth/i, "Fidelity Roth IRA"]];
+
+export function mapRow(r: SheetRow): MappedRow | { error: string } {
+  const date = toIsoDate(r.date.trim());
+  if (!date) return { error: `bad date "${r.date}"` };
+  const money = toCents(r.price);
+  if (!money || money.cents === 0) return { error: `bad price "${r.price}"` };
+  const account = FORMS[r.form.trim()];
+  if (!account) return { error: `unknown form "${r.form}"` };
+  const description = r.description.trim();
+  const base = { date, amountCents: money.cents, account, description, rounded: money.rounded };
+
+  if (r.type.trim() === "Investing") {
+    const to = INVEST_TO.find(([re]) => re.test(description))?.[1];
+    if (!to || !money.negative) return { error: `can't tell where investing row "${description}" went` };
+    return { ...base, type: "transfer", toAccount: to, category: null };
+  }
+  const category = CATEGORIES.find((c) => c === r.type.trim());
+  if (!category) return { error: `unknown type "${r.type}"` };
+  // Negative = money out (expense). Positive = money back, e.g. a Zelle (reimbursement, unlinked).
+  return { ...base, type: money.negative ? "expense" : "reimbursement", toAccount: null, category };
+}
+
+/** "11/1/2026" → "2026-11-01"; null if it isn't a real date. */
+function toIsoDate(s: string): string | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (!m) return null;
+  const iso = `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  return new Date(`${iso}T00:00:00Z`).toISOString().startsWith(iso) ? iso : null;
+}
+
+/** "-$1,000.00" → 100000 cents, negative. Done on the text, never as a float; a 3rd decimal rounds half up. */
+function toCents(s: string): { cents: number; negative: boolean; rounded: boolean } | null {
+  const t = s.replace(/[$,\s]/g, "");
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(t);
+  if (!m) return null;
+  const frac = m[3] ?? "";
+  const roundUp = frac.length > 2 && frac[2] >= "5" ? 1 : 0;
+  return {
+    cents: Number(m[2]) * 100 + Number(frac.padEnd(2, "0").slice(0, 2)) + roundUp,
+    negative: m[1] === "-",
+    rounded: frac.length > 2 && /[1-9]/.test(frac.slice(2)),
+  };
+}
