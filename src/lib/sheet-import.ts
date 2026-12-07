@@ -1,7 +1,7 @@
 // M4: one row of the old Google Sheet → one transaction (Colby's rules, Dec 6). Names, not ids:
 // the import script looks the names up in the database afterwards.
 import { createHash } from "node:crypto";
-import type { TxnType } from "./txn-input";
+import type { TxnInput, TxnType } from "./txn-input";
 
 export type SheetRow = { date: string; price: string; type: string; form: string; description: string };
 export type MappedRow = {
@@ -11,6 +11,7 @@ export type MappedRow = {
   account: string;
   toAccount: string | null;
   category: string | null;
+  incomeSource: TxnInput["incomeSource"];
   description: string;
   rounded: boolean; // the sheet had a fraction of a cent (e.g. 577.748), so it was rounded
 };
@@ -31,13 +32,16 @@ export function mapRow(r: SheetRow): MappedRow | { error: string } {
   const account = FORMS[r.form.trim()];
   if (!account) return { error: `unknown form "${r.form}"` };
   const description = r.description.trim();
-  const base = { date, amountCents: money.cents, account, description, rounded: money.rounded };
+  const base = { date, amountCents: money.cents, account, description, rounded: money.rounded, incomeSource: null };
 
   if (r.type.trim() === "Investing") {
     const to = INVEST_TO.find(([re]) => re.test(description))?.[1];
     if (!to || !money.negative) return { error: `can't tell where investing row "${description}" went` };
     return { ...base, type: "transfer", toAccount: to, category: null };
   }
+  // Money in with no category is income (Colby, Dec 6): "Work" = job (WBL pay), blank = family (Mom, Dad).
+  const source = ({ Work: "job", "": "family" } as const)[r.type.trim() as "Work" | ""];
+  if (source && !money.negative) return { ...base, type: "income", toAccount: null, category: null, incomeSource: source };
   const category = CATEGORIES.find((c) => c === r.type.trim());
   if (!category) return { error: `unknown type "${r.type}"` };
   // Negative = money out (expense). Positive = money back, e.g. a Zelle (reimbursement, unlinked).

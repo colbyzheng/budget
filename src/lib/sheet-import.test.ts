@@ -12,6 +12,7 @@ it("maps expenses, paybacks, and investing rows", () => {
     { type: "reimbursement", account: "BofA Checking", category: "Food" });
   expect(mapRow(row("-$500.00", "Investing", "Debit", "HYSA"))).toMatchObject(
     { type: "transfer", account: "BofA Checking", toAccount: "Pibank HYSA", category: null });
+  expect(mapRow(row("$600", "", "Debit", "Parent"))).toMatchObject({ type: "income", incomeSource: "family", category: null });
   expect(mapRow(row("-$10.005", "Fun"))).toMatchObject({ amountCents: 1001, rounded: true });
   expect(mapRow(row("-$5.00", "Investing", "Debit", "Mystery"))).toHaveProperty("error");
 });

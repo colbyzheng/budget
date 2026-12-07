@@ -5,7 +5,7 @@ import type { SheetRow } from "../../src/lib/sheet-import";
 export type TabRow = SheetRow & { tab: string; line: number }; // where it came from, for error messages
 
 /** Every filled row of every month tab. A month tab is one whose header starts Date | Day | Price;
- *  "Sample" is the blank template. Empty template lines (a weekday but no date or price) are skipped. */
+ *  "Sample" is the blank template. Skips empty template lines (a weekday but no date or price) and weekly totals. */
 export async function readSheetRows(file: string): Promise<TabRow[]> {
   // parseNumber keeps numbers as their exact text ("-13.57"), so money never passes through a float.
   const sheets = await readXlsxFile(file, { parseNumber: (s) => s });
@@ -15,7 +15,8 @@ export async function readSheetRows(file: string): Promise<TabRow[]> {
     if (sheet === "Sample" || head?.[0] !== "Date" || head?.[2] !== "Price") continue;
     body.forEach((cells, i) => {
       const [date, , price, type, form, description] = cells.map(text);
-      if (date && price) rows.push({ tab: sheet, line: i + 2, date, price, type, form, description });
+      // "W1: -$203.29" lines at the bottom are the sheet's own weekly totals, not transactions.
+      if (date && price && !/^W\d+:/.test(date)) rows.push({ tab: sheet, line: i + 2, date, price, type, form, description });
     });
   }
   return rows;
