@@ -57,7 +57,7 @@ function toIsoDate(s: string): string | null {
 }
 
 /** "-$1,000.00" → 100000 cents, negative. Done on the text, never as a float; a 3rd decimal rounds half up. */
-function toCents(s: string): { cents: number; negative: boolean; rounded: boolean } | null {
+export function toCents(s: string): { cents: number; negative: boolean; rounded: boolean } | null {
   const t = s.replace(/[$,\s]/g, "");
   const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(t);
   if (!m) return null;
@@ -68,6 +68,19 @@ function toCents(s: string): { cents: number; negative: boolean; rounded: boolea
     negative: m[1] === "-",
     rounded: frac.length > 2 && /[1-9]/.test(frac.slice(2)),
   };
+}
+
+/** Net cents per sheet column (Food, …, Investing), the way the sheet's own totals add up:
+ *  money out is negative, money back is positive, income has no column. */
+export function categoryTotals(rows: MappedRow[]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const r of rows) {
+    const column = r.type === "transfer" ? "Investing" : r.category;
+    if (!column) continue;
+    const signed = r.type === "expense" || r.type === "transfer" ? -r.amountCents : r.amountCents;
+    totals.set(column, (totals.get(column) ?? 0) + signed);
+  }
+  return totals;
 }
 
 /** One id per row, built from what the row says, so re-running the import skips rows it already added.
