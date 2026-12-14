@@ -1,10 +1,13 @@
-// M4 sheet import. Usage: npm run db:import -- import/Budgeting.xlsx
-// Dry run: read and map every row, check each tab against the sheet's own totals. Nothing is written yet.
-import { categoryTotals, mapRow, toCents } from "../src/lib/sheet-import";
+// M4 sheet import. Usage: npm run db:import -- import/Budgeting.xlsx [--write]
+// Without --write it's a dry run: read and map every row, check each tab against the sheet's own totals.
+import postgres from "postgres";
+import { categoryTotals, importIds, mapRow, toCents } from "../src/lib/sheet-import";
+import { findUserId } from "./db-common.mjs";
 import { readSheet } from "./import/read-sheet";
+import { writeRows } from "./import/write-rows";
 
-const file = process.argv[2];
-if (!file) throw new Error("Usage: npm run db:import -- import/Budgeting.xlsx");
+const [file, flag] = process.argv.slice(2);
+if (!file) throw new Error("Usage: npm run db:import -- import/Budgeting.xlsx [--write]");
 
 const { rows, totals } = await readSheet(file);
 const mapped = rows.map((r) => ({ r, m: mapRow(r) }));
@@ -29,3 +32,16 @@ console.log(`${rounded.length} row(s) rounded to the cent:`);
 rounded.forEach(({ tab, m }) => console.log(`  ${tab} ${m.date}: now ${m.amountCents / 100}`));
 const unspecified = ok.filter((x) => x.m.account === "Credit (unspecified)").length;
 console.log(`${unspecified} row(s) on "Credit (unspecified)", to reassign to a card in the app.`);
+
+// Writes only when every row mapped and every total matched.
+if (flag !== "--write") process.exit(0);
+if (errors.length || mismatches.length) throw new Error("Not writing: fix the problems above first.");
+const sql = postgres(process.env.DATABASE_URL!, { prepare: false, onnotice: () => {} });
+try {
+  const rowsOut = ok.map((x) => x.m);
+  const result = await writeRows(sql, await findUserId(sql), rowsOut, importIds(rowsOut));
+  result.created.forEach((c) => console.log(`created ${c}`));
+  console.log(`${result.added} added, ${result.skipped} already there.`);
+} finally {
+  await sql.end();
+}
