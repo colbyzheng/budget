@@ -29,9 +29,12 @@ Desktop form + editable table (multi-select bulk edit), phone quick-add, categor
 - Part 3 (branch `m3-quick`): phone quick-add + category suggest + installable.
 Candidate for Colby: auto-suggest logic.
 
-## M4 — Sheet import
-Script that reads the exported sheet (never committed) and maps rows to transactions.
-Candidate for Colby: row mapping.
+## M4 — Sheet import ✅
+Script that reads the exported sheet (never committed) and maps rows to transactions. Colby derived the mapping:
+negative = expense, positive in a category = unlinked reimbursement, positive with no category = income (blank = family,
+"Work" = job), Investing = transfer to the account named in the description, "Credit" → "Credit (unspecified)".
+Dry run checks every month against the sheet's own category totals before writing. Imported once on Dec 14 (450 rows);
+fixes happen in the app from now on. Starting balances (card payoffs weren't in the sheet) are set in M5.
 
 ## M5 — Dashboard
 Sheet-parity totals, breakdown, trends, charts, income vs spending, net worth, budgets with progress,
