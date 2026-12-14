@@ -1,26 +1,11 @@
 // Seeds Colby's accounts + categories. Safe to re-run: upserts by (user, lower(name)).
 // Usage: npm run db:seed   (user = first email in ALLOWED_EMAILS; must have signed in once)
 import postgres from "postgres";
+import { ACCOUNTS, CATEGORIES, findUserId } from "./db-common.mjs";
 
-const ACCOUNTS = [
-  ["Capital One Savor", "credit"],
-  ["BofA Unlimited Cash Rewards", "credit"],
-  ["BofA Checking", "checking"],
-  ["Cash", "cash"],
-  ["Apple Cash", "wallet"],
-  ["WBL (ClinCard)", "prepaid"],
-  ["Pibank HYSA", "savings"],
-  ["Fidelity Brokerage", "investment"],
-  ["Fidelity Roth IRA", "investment"],
-  ["Credit (unspecified)", "legacy"],
-];
-const CATEGORIES = ["Food", "Transport", "Event/Tickets", "Purchases", "Fun", "Subscriptions", "Gifts"];
-
-const email = (process.env.ALLOWED_EMAILS ?? "").split(",")[0].trim().toLowerCase();
 const sql = postgres(process.env.DATABASE_URL, { prepare: false, onnotice: () => {} });
 try {
-  const [u] = await sql`select id from "user" where lower(email) = ${email}`;
-  if (!u) throw new Error("User not found. Sign in once first, then re-run.");
+  const u = { id: await findUserId(sql) };
   await sql.begin(async (tx) => {
     for (const [name, kind] of ACCOUNTS) {
       await tx`insert into money_account (id, user_id, name, kind)

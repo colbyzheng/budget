@@ -54,7 +54,7 @@ Editable subcategories (e.g. Food → Groceries / Dining / Boba) and free-form t
   - Income vs spending and savings rate.
   - Account balances and net worth over time.
   - "Who owes me" (unpaid reimbursements).
-- **History import:** one-time import of the sheet's April–Nov 2026 tabs.
+- **History import:** one-time import of the sheet's April–Dec 2026 tabs.
   - "Credit" rows go to the legacy account.
   - Positive Zelle rows become unlinked reimbursements.
 - **Export:** CSV/JSON of all data.
