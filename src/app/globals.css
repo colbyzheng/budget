@@ -135,3 +135,10 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
   dialog.sheet, dialog.sheet[open] { translate: 0 0; scale: 1; }
   body:has(dialog.sheet[open]) > main { scale: 1; }
 }
+
+/* Filter menu: sits under its button where the browser can anchor it; elsewhere it opens centred. */
+.filter-anchor { anchor-name: --filter; }
+.menu-popover { margin: auto; }
+@supports (position-area: bottom) {
+  .menu-popover { position-anchor: --filter; margin: 6px 0 0; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-block; }
+}

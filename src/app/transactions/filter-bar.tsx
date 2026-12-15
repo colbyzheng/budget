@@ -1,43 +1,125 @@
 "use client";
-import Form from "next/form";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { categoryColor } from "@/lib/category-color";
 import { recentMonths, type Filters } from "@/lib/filters";
 import { TXN_TYPES } from "@/lib/txn-input";
-import { box } from "./ui";
+import { Icon } from "../ui-icon";
 
 type Opt = { id: string; name: string };
 type Props = { filters: Filters; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[] };
+type Key = "month" | "account" | "type" | "category" | "subcategory";
 
-/** Filters live in the address (?month=…&account=…). Changing one re-submits, so the server re-queries. */
+/** Linear-style filters (Dec 15): each one reads as a sentence chip, "Category is Food". Click the value to
+ *  change it, ✕ to drop it, "Filter" (or press F) to add one. Everything lives in the address, as before. */
 export function FilterBar({ filters, today, accounts, categories, subcategories }: Props) {
-  const [categoryId, setCategoryId] = useState(filters.categoryId ?? "");
-  const submit = (e: { currentTarget: { form: HTMLFormElement | null } }) => e.currentTarget.form?.requestSubmit();
-  const pick = (name: string, label: string, opts: Opt[], value?: string) => (
-    <select name={name} defaultValue={value ?? ""} onChange={submit} className={box}>
-      <option value="">{label}</option>
-      {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-    </select>
-  );
-  const subs = subcategories.filter((s) => s.categoryId === categoryId);
+  const router = useRouter();
+  const menu = useRef<HTMLDivElement>(null);
+  const [adding, setAdding] = useState<Key | null>(null); // second step of the menu: picking a value
+
+  const values: Record<Key, string | undefined> = {
+    month: filters.month, account: filters.accountId, type: filters.type,
+    category: filters.categoryId, subcategory: filters.subcategoryId,
+  };
+  const choices: Record<Key, Opt[]> = {
+    month: recentMonths(today),
+    account: accounts,
+    type: TXN_TYPES.map((t) => ({ id: t, name: t[0].toUpperCase() + t.slice(1) })),
+    category: categories,
+    subcategory: subcategories.filter((s) => s.categoryId === filters.categoryId),
+  };
+  const LABEL: Record<Key, string> = { month: "Month", account: "Account", type: "Type", category: "Category", subcategory: "Subcategory" };
+
+  /** Change one filter and reload the list. A new category drops the old subcategory (it belonged to the old one). */
+  const go = (key: Key | "q", value?: string) => {
+    const p = new URLSearchParams(Object.entries({ ...values, q: filters.q }).filter((e): e is [string, string] => !!e[1]));
+    if (value) p.set(key, value); else p.delete(key);
+    if (key === "category") p.delete("subcategory");
+    router.push(`/transactions${p.size ? `?${p}` : ""}`);
+  };
+
+  // F opens the filter menu (Linear's shortcut), unless you're typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key !== "f" || e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      e.preventDefault();
+      setAdding(null);
+      menu.current?.showPopover();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const active = (Object.keys(values) as Key[]).filter((k) => values[k]);
+  const open = (Object.keys(values) as Key[]).filter((k) => !values[k] && choices[k].length > 0);
+  const nameOf = (k: Key, id: string) => choices[k].find((o) => o.id === id)?.name ?? "…";
+
   return (
-    <Form action="/transactions" className="mb-3 flex flex-wrap items-center gap-2">
-      {pick("month", "All months", recentMonths(today), filters.month)}
-      {pick("account", "All accounts", accounts, filters.accountId)}
-      {pick("type", "All types", TXN_TYPES.map((t) => ({ id: t, name: t })), filters.type)}
-      <select name="category" value={categoryId} className={box}
-        onChange={(e) => {
-          setCategoryId(e.target.value);
-          // The old subcategory belongs to the old category: clear it before submitting.
-          const sub = e.currentTarget.form?.elements.namedItem("subcategory");
-          if (sub instanceof HTMLSelectElement) sub.value = "";
-          submit(e);
-        }}>
-        <option value="">All categories</option>
-        {categories.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-      </select>
-      {subs.length > 0 && pick("subcategory", "All subcategories", subs, filters.subcategoryId)}
-      <input type="search" name="q" placeholder="Search description" defaultValue={filters.q} className={box} />
-      <a href="/transactions" className="text-sm text-zinc-500 hover:underline">Reset</a>
-    </Form>
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      {active.map((k) => (
+        <span key={k} className="flex h-9 items-center rounded-full bg-surface text-sm shadow-[inset_0_0_0_1px_var(--line)]">
+          <span className="pl-3.5 text-muted">{LABEL[k]} is</span>
+          {/* The value is a real select laid over the text, so changing it uses the phone's own picker. */}
+          <label className="relative ml-1 flex items-center gap-1.5 rounded-full px-1.5 py-1 font-medium hover:bg-line/60">
+            {k === "category" && <span aria-hidden className="size-2 rounded-full" style={{ background: categoryColor(nameOf(k, values[k]!)) }} />}
+            {nameOf(k, values[k]!)}
+            <select aria-label={LABEL[k]} value={values[k]} onChange={(e) => go(k, e.target.value)}
+              className="absolute inset-0 cursor-pointer opacity-0">
+              {choices[k].map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </label>
+          <button type="button" aria-label={`Remove ${LABEL[k]} filter`} onClick={() => go(k)}
+            className="mr-0.5 flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+            <Icon size={12} d="M5 5l10 10M15 5L5 15" />
+          </button>
+        </span>
+      ))}
+
+      {open.length > 0 && (
+        <button type="button" popoverTarget="filter-menu" onClick={() => setAdding(null)}
+          className="filter-anchor flex h-9 items-center gap-1.5 rounded-full border border-dashed border-muted/40 px-3 text-sm text-muted hover:bg-surface hover:text-ink">
+          <Icon size={14} d="M10 4v12M4 10h12" />
+          Filter
+          <kbd className="ml-1 rounded border border-line px-1 text-[10px] font-medium">F</kbd>
+        </button>
+      )}
+      {/* Native popover: closes on Escape or a click outside for free. */}
+      <div ref={menu} id="filter-menu" popover="auto"
+        className="menu-popover max-h-80 w-56 overflow-y-auto rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[0_12px_32px_rgb(0_0_0/0.14)]">
+        {(adding ? choices[adding] : open.map((k) => ({ id: k, name: LABEL[k] }))).map((o) => (
+          <button key={o.id} type="button"
+            onClick={() => {
+              if (!adding) return setAdding(o.id as Key);
+              menu.current?.hidePopover();
+              go(adding, o.id);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-canvas">
+            {adding === "category" && <span aria-hidden className="size-2 rounded-full" style={{ background: categoryColor(o.name) }} />}
+            {o.name}
+          </button>
+        ))}
+      </div>
+
+      <SearchBox value={filters.q} onSearch={(q) => go("q", q)} />
+      {(active.length > 0 || filters.q) && (
+        <button type="button" onClick={() => router.push("/transactions")} className="h-9 rounded-full px-3 text-sm text-muted hover:text-ink">
+          Clear
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Description search: runs when you press Enter or leave the box. */
+function SearchBox({ value, onSearch }: { value?: string; onSearch: (q: string) => void }) {
+  return (
+    <label className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)] sm:max-w-64">
+      <Icon size={14} d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" />
+      <input type="search" placeholder="Search description" defaultValue={value} aria-label="Search description"
+        className="w-full bg-transparent outline-none placeholder:text-muted"
+        onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())}
+        onBlur={(e) => e.currentTarget.value.trim() !== (value ?? "") && onSearch(e.currentTarget.value.trim())} />
+    </label>
   );
 }
