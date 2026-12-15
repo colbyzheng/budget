@@ -1,17 +1,25 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { DeletedTxn, TableRow } from "@/db/queries";
-import { signedAmount } from "@/lib/money";
+import { categoryColor } from "@/lib/category-color";
+import { formatCents, signedAmount } from "@/lib/money";
 import { toFields } from "@/lib/txn-input";
 import { bulkEditTransactions, deleteTransaction, undoDelete, updateTransaction, type ActionState } from "./actions";
 import { EntryForm } from "./entry-form";
 import { Modal } from "./modal";
+import { Icon } from "../ui-icon";
 import { box, dock, floatingBar } from "./ui";
 
 type Opt = { id: string; name: string };
 type Kind = "text" | "date" | "amount" | Opt[]; // an Opt[] means "dropdown with these choices"
 
-const cellInput = "w-full rounded border border-zinc-400 bg-transparent px-1 py-0.5";
+const cellInput = "w-full rounded-md bg-surface px-2 py-1 shadow-[inset_0_0_0_1.5px_var(--ink)] outline-none";
+const shortDate = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const monthTitle = (m: string) =>
+  new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+/** What a row adds to the month's spending: expenses add, reimbursements take off, the rest don't count. */
+const spent = (r: TableRow) => (r.type === "expense" ? r.amountCents : r.type === "reimbursement" ? -r.amountCents : 0);
 
 /** Click a cell to edit it in place. Enter/blur saves, Escape cancels. Every save goes through the
  *  same validation and ownership checks as the entry form. */
@@ -74,18 +82,17 @@ export function TransactionTable({ rows, ...formProps }: Props) {
   /** One table cell: shows `display`, or an editor while it's the cell being edited. */
   function cell(row: TableRow, field: string, display: React.ReactNode, kind: Kind | null, className = "") {
     const isEditing = editing?.id === row.id && editing.field === field;
-    if (!kind) return <td className={`px-2 py-1.5 ${className}`}>{display}</td>; // not editable here (use ⋯)
+    if (!kind) return <td className={`px-2 py-3 ${className}`}>{display}</td>; // not editable here (use ⋯)
     if (!isEditing)
       return (
-        <td className={`cursor-text px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${className}`}
-          onClick={() => setEditing({ id: row.id, field })}>
-          {display}
+        <td className={`cursor-text px-2 py-3 ${className}`} onClick={() => setEditing({ id: row.id, field })}>
+          <span className="-mx-1.5 rounded-md px-1.5 py-1 hover:bg-line/60">{display}</span>
         </td>
       );
     const current = toFields(row)[field] ?? "";
     const done = (v: string) => save(row, field, v);
     return (
-      <td className={`px-2 py-1 ${className}`}>
+      <td className={`px-2 py-1.5 ${className}`}>
         {Array.isArray(kind) ? (
           <select autoFocus defaultValue={current} className={cellInput}
             onChange={(e) => done(e.target.value)} onBlur={() => setEditing(null)}>
@@ -104,7 +111,10 @@ export function TransactionTable({ rows, ...formProps }: Props) {
     );
   }
 
-  if (rows.length === 0) return <p className="text-zinc-500">No transactions yet.</p>;
+  if (rows.length === 0)
+    return <p className="rounded-2xl border border-line bg-surface p-10 text-center text-muted">No transactions match. Press + to add one, or clear the filters.</p>;
+  // Mercury-style: one quiet card, months as headings with what was spent, no grid lines.
+  const months = Map.groupBy(rows, (r) => r.date.slice(0, 7));
   return (
     <div>
       <div className={dock}>
@@ -113,44 +123,58 @@ export function TransactionTable({ rows, ...formProps }: Props) {
           onApply={applyBulk} onCancel={() => setSelected(new Set())} />
       )}
       {undo && (
-        <div className={`${floatingBar} gap-3 bg-zinc-900 text-white dark:bg-white dark:text-black`}>
-          Deleted &ldquo;{undo.label}&rdquo;.
-          <button type="button" onClick={() => restore(undo.d)} className="font-semibold underline">Undo</button>
+        <div className={`${floatingBar} gap-3 bg-ink text-canvas`}>
+          Deleted &ldquo;{undo.label}&rdquo;
+          <button type="button" onClick={() => restore(undo.d)} className="rounded-full px-2 py-1 font-semibold hover:bg-canvas/15">Undo</button>
         </div>
       )}
       </div>
-      <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-emerald-600" : "text-red-600"}`}>
+      <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-back" : "text-[var(--danger)]"}`}>
         {pending ? "Saving…" : status?.message}
       </p>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full text-sm">
-          <thead className="text-left text-zinc-500">
-            <tr><th className="w-8 px-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} /></th>
-              <th className="px-2">Date</th><th className="px-2">Description</th><th className="px-2">Account</th>
-              <th className="px-2">Category</th><th className="px-2 text-right">Amount</th><th className="w-16" /></tr>
+          <thead className="text-left text-xs text-muted">
+            <tr><th className="w-10 py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} className="size-4 accent-[var(--ink)]" /></th>
+              <th className="px-2 font-medium">Date</th><th className="px-2 font-medium">Description</th><th className="px-2 font-medium">Account</th>
+              <th className="px-2 font-medium">Category</th><th className="px-2 text-right font-medium">Amount</th><th className="w-20" /></tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {rows.map((r) => {
-              const transfer = r.type === "transfer";
-              return (
-                <tr key={r.id} className={selected.has(r.id) ? "bg-zinc-50 dark:bg-zinc-900" : ""}>
-                  <td className="px-2"><input type="checkbox" aria-label="Select row" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
-                  {cell(r, "date", r.date, "date", "whitespace-nowrap tabular-nums text-zinc-500")}
-                  {cell(r, "description", r.description || <span className="text-zinc-400">{r.type}</span>, "text")}
-                  {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts)}
-                  {cell(r, "categoryId", r.category ?? "—", transfer ? null : categories)}
-                  {cell(r, "amount", signedAmount(r.type, r.amountCents), "amount",
-                    `amount text-right tabular-nums ${r.type === "expense" ? "" : transfer ? "text-zinc-500" : "text-emerald-600"}`)}
-                  <td className="whitespace-nowrap px-1">
-                    <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
-                      className="rounded px-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">⋯</button>
-                    <button type="button" aria-label="Delete" onClick={() => remove(r)}
-                      className="rounded px-2 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950">✕</button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
+          {[...months].map(([month, list]) => (
+            <tbody key={month}>
+              <tr className="border-t border-line bg-canvas/60">
+                <th colSpan={5} className="py-2.5 pl-4 pr-2 text-left font-semibold">{monthTitle(month)}</th>
+                <td className="amount px-2 py-2.5 text-right text-xs text-muted tabular-nums">Spent {formatCents(list.reduce((t, r) => t + spent(r), 0))}</td>
+                <td />
+              </tr>
+              {list.map((r) => {
+                const transfer = r.type === "transfer";
+                return (
+                  <tr key={r.id} className={`group border-t border-line/60 ${selected.has(r.id) ? "bg-canvas" : "hover:bg-canvas/50"}`}>
+                    <td className="py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select row" checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="size-4 accent-[var(--ink)]" /></td>
+                    {cell(r, "date", shortDate(r.date), "date", "whitespace-nowrap tabular-nums text-muted")}
+                    {cell(r, "description", r.description || <span className="text-muted">{r.type}</span>, "text", "font-medium")}
+                    {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts, "text-muted")}
+                    {cell(r, "categoryId", r.category
+                      ? <span className="inline-flex items-center gap-2"><span aria-hidden className="size-2 rounded-full" style={{ background: categoryColor(r.category) }} />{r.category}</span>
+                      : <span className="text-muted">—</span>, transfer ? null : categories)}
+                    {cell(r, "amount", signedAmount(r.type, r.amountCents), "amount",
+                      `amount whitespace-nowrap text-right font-medium tabular-nums ${r.type === "expense" ? "" : transfer ? "text-muted" : "text-back"}`)}
+                    {/* Row actions show on hover with a mouse; always visible on touch screens. */}
+                    <td className="whitespace-nowrap pr-2 text-right [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">
+                      <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
+                        className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+                        <Icon size={16} d="M5 10h.01M10 10h.01M15 10h.01" />
+                      </button>
+                      <button type="button" aria-label="Delete" onClick={() => remove(r)}
+                        className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]">
+                        <Icon size={14} d="M5 5l10 10M15 5L5 15" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
         </table>
       </div>
       {open && (
@@ -178,13 +202,13 @@ function BulkBar({ count, accounts, categories, subcategories, onApply, onCancel
     </select>
   );
   return (
-    <div className={`${floatingBar} border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-950`}>
+    <div className={`${floatingBar} border border-line bg-surface`}>
       <span className="font-medium">{count} selected:</span>
       {pick("accountId", "Account…", accounts)}
       {pick("categoryId", "Category…", categories)}
       {subs.length > 0 && pick("subcategoryId", "Subcategory…", subs)}
-      <button onClick={() => onApply(patch)} className="rounded bg-zinc-900 px-3 py-1 text-white dark:bg-white dark:text-black">Apply</button>
-      <button onClick={onCancel} className="px-2 text-zinc-500">Cancel</button>
+      <button onClick={() => onApply(patch)} className="h-9 rounded-full bg-ink px-4 font-medium text-canvas">Apply</button>
+      <button onClick={onCancel} className="h-9 rounded-full px-3 text-muted hover:bg-line/60 hover:text-ink">Cancel</button>
     </div>
   );
 }

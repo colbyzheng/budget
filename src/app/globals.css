@@ -9,6 +9,7 @@
   --muted: #5e6878;
   --line: #e3e7ee;
   --back: #0f7a3d; /* money that came back */
+  --danger: #d92d3a; /* errors and delete only */
   /* Category hues: the dataviz palette, checked for colour-blind separation. */
   --cat-food: #257de0;
   --cat-transport: #f47230;
@@ -28,6 +29,7 @@
     --muted: #97a1b2;
     --line: #232c3b;
     --back: #4ade80;
+    --danger: #f87171;
     --cat-food: #338ced;
     --cat-transport: #e76624;
     --cat-event: #00a888;
