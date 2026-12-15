@@ -29,7 +29,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
 
   return (
     <>
-      <MonthPicker month={month} today={today} />
+      {/* key: a new month (e.g. picked from the six-month bars) resets the dropdown to match */}
+      <MonthPicker key={month} month={month} today={today} />
       <div className="mt-4">
         <MonthOverview month={month} today={day} categories={spendingBy(thisMonth, "category")}
           last={{ month: lastMonth, total: lastDays.at(-1) ?? 0, byToday: day ? lastDays[Math.min(day, lastDays.length) - 1] : null }} />
