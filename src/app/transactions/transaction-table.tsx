@@ -140,7 +140,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
                   {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts)}
                   {cell(r, "categoryId", r.category ?? "—", transfer ? null : categories)}
                   {cell(r, "amount", signedAmount(r.type, r.amountCents), "amount",
-                    `text-right tabular-nums ${r.type === "expense" ? "" : transfer ? "text-zinc-500" : "text-emerald-600"}`)}
+                    `amount text-right tabular-nums ${r.type === "expense" ? "" : transfer ? "text-zinc-500" : "text-emerald-600"}`)}
                   <td className="whitespace-nowrap px-1">
                     <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
                       className="rounded px-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">⋯</button>

@@ -29,7 +29,7 @@ export function PaceChart({ month, lastMonth, days, lastDays, today }: Props) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className={cardTitle}>Pace</h2>
         {/* The readout sits outside the chart, so a finger never covers it. */}
-        <p className="text-sm text-muted tabular-nums" aria-live="polite">
+        <p className="text-sm text-muted amount tabular-nums" aria-live="polite">
           <span className="font-medium text-ink">{name} {read + 1}: {formatCents(shownDays[read] ?? 0)}</span>
           {lastDays[read] != null && <> · {lastName} {read + 1}: {formatCents(lastDays[read])}</>}
         </p>

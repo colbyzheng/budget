@@ -21,8 +21,9 @@ export function Modal({ open = true, side, onClose, children }: {
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose}
-      // The click landed on the dialog itself (not the inner box), i.e. on the dimmed backdrop.
-      onClick={(e) => e.target === ref.current && ref.current.close()}
+      // A press that starts on the dialog itself (not the inner box) is on the dimmed backdrop.
+      // pointerdown, not click: dragging out of a text box and letting go on the backdrop won't close it.
+      onPointerDown={(e) => e.target === ref.current && ref.current.close()}
       className={`${PLACEMENT[side ? "side" : "center"]} bg-white p-0 text-inherit backdrop:bg-black/40 dark:bg-zinc-950`}>
       <div className="p-6">{children}</div>
     </dialog>

@@ -8,8 +8,9 @@ import { addMonths, cumulativeByDay, inMonth, spendingBy, totalSpent } from "@/l
 import { ByAccount } from "./dashboard/by-account";
 import { MonthOverview } from "./dashboard/month-overview";
 import { PaceChart } from "./dashboard/pace-chart";
-import { SixMonths } from "./dashboard/six-months";
+import { MonthBars } from "./dashboard/month-bars";
 import { MonthPicker } from "./month-picker";
+import { HideAmounts } from "./hide-amounts";
 import { SignOutButton } from "./sign-out-button";
 
 // Session + DB reads happen per request, so they stream in behind Suspense (Cache Components rule).
@@ -19,12 +20,14 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const asked = (await searchParams).month;
   const month = typeof asked === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7);
   const lastMonth = addMonths(month, -1);
-  const six = Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5));
+  const thisMonthNow = today.slice(0, 7);
+  const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonthNow, i - 23)); // the month picker's range
 
-  // One query covers all six months; everything below is cut from it.
-  const sums = await spendingSums(userId, monthRange(six[0])[0], monthRange(month)[1]);
+  // One query covers the two years; everything below is cut from it.
+  const sums = await spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonthNow)[1]);
+  const first = span.findIndex((m) => m === month || inMonth(sums, m).length > 0); // skip empty months before any data
   const thisMonth = inMonth(sums, month);
-  const day = month === today.slice(0, 7) ? Number(today.slice(8, 10)) : null;
+  const day = month === thisMonthNow ? Number(today.slice(8, 10)) : null;
   const lastDays = cumulativeByDay(sums, lastMonth);
 
   return (
@@ -39,7 +42,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         <div className="lg:col-span-2">
           <PaceChart month={month} lastMonth={lastMonth} days={cumulativeByDay(sums, month)} lastDays={lastDays} today={day} />
         </div>
-        <SixMonths month={month} months={six.map((m) => {
+        <MonthBars month={month} months={span.slice(Math.max(first, 0)).map((m) => {
           const s = inMonth(sums, m);
           return { month: m, total: totalSpent(s), categories: spendingBy(s, "category") };
         })} />
@@ -55,6 +58,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <nav className="mb-10 flex items-center justify-between text-sm">
         <span className="text-lg font-bold tracking-tight">Budget</span>
         <span className="flex items-center gap-1 text-muted">
+          <HideAmounts />
           <Link href="/transactions" className="pressable rounded-full px-3 py-2 hover:bg-surface hover:text-ink">Transactions</Link>
           <SignOutButton />
         </span>

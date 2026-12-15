@@ -58,18 +58,31 @@ body {
 
 /* Every button and button-like link answers a press: a quick shrink, released with ease-out (Colby, Dec 15). */
 button, [role="button"], .pressable {
+  touch-action: manipulation; /* no double-tap zoom delay on phones */
   transition: transform 150ms ease-out, background-color 150ms ease-out, opacity 150ms ease-out;
 }
 button:not(:disabled):active, [role="button"]:active, .pressable:active {
   transform: scale(0.97);
   transition-duration: 70ms;
 }
+/* press-inner: the hit area stays put and only its inside shrinks (round + button). */
+button.press-inner:active { transform: none; }
+.press-inner > * { transition: transform 150ms ease-out; }
+.press-inner:active > * { transform: scale(0.94); transition-duration: 70ms; }
+
+/* The + steps aside while the bulk-edit or Undo bar is up, so they never overlap. */
+.fab { transition: opacity 150ms ease-out, translate 200ms ease-out; }
+body:has(.dock > *) .fab { opacity: 0; translate: 0 1rem; pointer-events: none; }
+
+/* The ring follows the element's own corners (no fixed radius). */
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
-  button:active, [role="button"]:active, .pressable:active { transform: none; opacity: 0.7; }
+  button:active, [role="button"]:active, .pressable:active, .press-inner:active > * { transform: none; opacity: 0.7; }
 }
+
+/* Hide amounts (the eye button): money blurs, e.g. for screenshots or showing the app to someone. */
+html.hide-amounts .amount { filter: blur(8px); user-select: none; }

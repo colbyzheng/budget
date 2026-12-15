@@ -14,7 +14,7 @@ export function ByAccount({ accounts }: { accounts: Spending[] }) {
           <li key={a.id}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span>{a.name}</span>
-              <span className={`tabular-nums ${a.spentCents < 0 ? "text-back" : ""}`}>
+              <span className={`amount tabular-nums ${a.spentCents < 0 ? "text-back" : ""}`}>
                 {a.spentCents < 0 ? `+${formatCents(-a.spentCents)} back` : formatCents(a.spentCents)}
               </span>
             </div>

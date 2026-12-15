@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { categoryColor } from "@/lib/category-color";
+import { categoryColor, categoryInk } from "@/lib/category-color";
 import { formatCents } from "@/lib/money";
 import type { Spending } from "@/lib/spending";
 import { monthName, ordinal, splitCents } from "./ui";
@@ -44,7 +44,7 @@ export function MonthOverview({ month, categories, last, today }: Props) {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <p className="text-[clamp(3rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em]">
+          <p className="amount text-[clamp(3rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em]">
             {dollars}<span className="text-[0.45em] font-semibold tracking-normal text-muted">{cents}</span>
           </p>
           <p className="mt-3 text-muted">
@@ -52,7 +52,7 @@ export function MonthOverview({ month, categories, last, today }: Props) {
             {diff != null && (
               <>
                 {" · "}
-                <span className={diff > 0 ? "font-medium text-ink" : "font-medium text-back"}>
+                <span className={`amount font-medium ${diff > 0 ? "text-ink" : "text-back"}`}>
                   {formatCents(Math.abs(diff))} {diff > 0 ? "more" : "less"}
                 </span>{" "}
                 than {lastName}{today ? ` by the ${ordinal(today)}` : ""}
@@ -76,22 +76,29 @@ export function MonthOverview({ month, categories, last, today }: Props) {
 
       {/* The strip: this month's spending in category colours, on a track as long as last month's total. */}
       <div className="relative mt-8">
-        <div className="flex h-4 w-full overflow-hidden rounded-full bg-line/70" role="img"
+        <div className="flex h-8 w-full overflow-hidden rounded-[10px] bg-line/70" role="img"
           aria-label={shown.map((c) => `${c.name} ${formatCents(amount(c))}`).join(", ")}>
-          {shown.map((c) => (
-            <div key={c.id} className="h-full border-r-2 border-canvas transition-opacity duration-150 last:border-r-0"
-              style={{
-                width: `${(amount(c) / scale) * 100}%`,
-                opacity: focus && focus !== c.id ? 0.25 : 1,
-                background: gross && c.reimbursedCents > 0
-                  ? `linear-gradient(90deg, ${categoryColor(c.name)} ${(c.spentCents / c.expenseCents) * 100}%, transparent 0), ${hatch(categoryColor(c.name))}`
-                  : categoryColor(c.name),
-              }} />
-          ))}
+          {shown.map((c) => {
+            const share = amount(c) / scale;
+            return (
+              <div key={c.id} className="flex h-full min-w-0 items-center overflow-hidden border-r-2 border-canvas px-2 transition-opacity duration-150 last:border-r-0"
+                style={{
+                  width: `${share * 100}%`,
+                  opacity: focus && focus !== c.id ? 0.25 : 1,
+                  color: categoryInk(c.name),
+                  background: gross && c.reimbursedCents > 0
+                    ? `linear-gradient(90deg, ${categoryColor(c.name)} ${(c.spentCents / c.expenseCents) * 100}%, transparent 0), ${hatch(categoryColor(c.name))}`
+                    : categoryColor(c.name),
+                }}>
+                {/* The name shows when the segment is wide enough to hold it; the list below names the rest. */}
+                {share > 0.11 && <span className="truncate text-xs font-semibold">{c.name}</span>}
+              </div>
+            );
+          })}
         </div>
         {mark != null && mark > 0 && (
-          <div className="absolute -top-1.5 h-7 w-0.5 rounded-full bg-ink" style={{ left: `calc(${(mark / scale) * 100}% - 1px)` }}>
-            <span className={`absolute top-8 whitespace-nowrap text-xs text-muted ${mark / scale > 0.7 ? "right-0" : "left-0"}`}>
+          <div className="absolute -top-1.5 h-11 w-0.5 rounded-full bg-ink" style={{ left: `calc(${(mark / scale) * 100}% - 1px)` }}>
+            <span className={`amount absolute top-12 whitespace-nowrap text-xs text-muted ${mark / scale > 0.7 ? "right-0" : "left-0"}`}>
               {lastName} {today ? `by the ${ordinal(today)}` : "total"}: {formatCents(mark)}
             </span>
           </div>
@@ -115,7 +122,7 @@ export function MonthOverview({ month, categories, last, today }: Props) {
                     <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
                     {c.name}
                   </span>
-                  <span className="tabular-nums">
+                  <span className="amount tabular-nums">
                     {positive ? formatCents(amount(c)) : <span className="text-back">+{formatCents(-c.spentCents)} back</span>}
                   </span>
                 </div>
@@ -131,7 +138,7 @@ export function MonthOverview({ month, categories, last, today }: Props) {
                         }} />
                     </div>
                     {gross && c.reimbursedCents > 0 && (
-                      <span className="text-xs text-back tabular-nums">−{formatCents(c.reimbursedCents)}</span>
+                      <span className="text-xs text-back amount tabular-nums">−{formatCents(c.reimbursedCents)}</span>
                     )}
                   </div>
                 )}

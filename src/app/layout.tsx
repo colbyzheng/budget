@@ -5,6 +5,7 @@ import { getEntryOptions } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
 import { getUserId } from "@/lib/session";
 import { AddPanel } from "./add-panel";
+import { hideAmountsScript } from "./hide-amounts";
 import "./globals.css";
 
 // One family for everything (design research, Dec 15); it has tabular figures for money columns.
@@ -28,7 +29,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${hanken.variable} h-full antialiased`}
+      suppressHydrationWarning // the hide-amounts script may add a class before React loads
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: hideAmountsScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
         {/* Session + DB reads stream in behind Suspense (Cache Components rule). */}

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { EntryForm } from "./transactions/entry-form";
 import { Modal } from "./transactions/modal";
+import { Icon } from "./ui-icon";
 
 /** The + button and slide-in Add panel, on every signed-in page (Colby, Dec 4).
  *  Stays open after Add for the next receipt; closing keeps what you typed. Press `n` to open. */
@@ -32,14 +33,20 @@ export function AddPanel(props: React.ComponentProps<typeof EntryForm>) {
 
   return (
     <>
+      {/* press-inner: the circle shrinks on press but the hit area doesn't, so a press near the edge still counts. */}
       <button type="button" aria-label="Add transaction (n)" onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-10 size-14 rounded-full bg-zinc-900 text-3xl text-white shadow-lg dark:bg-white dark:text-black">
-        +
+        className="fab press-inner fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-6 z-10 size-14">
+        <span className="flex size-full items-center justify-center rounded-full bg-ink text-canvas shadow-[0_6px_16px_rgb(0_0_0/0.18)]">
+          <Icon d="M10 4v12M4 10h12" size={22} />
+        </span>
       </button>
       <Modal side open={open} onClose={() => setOpen(false)}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Add transaction</h2>
-          <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="text-zinc-500">✕</button>
+          <button type="button" aria-label="Close" onClick={() => setOpen(false)}
+            className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+            <Icon d="M5 5l10 10M15 5L5 15" size={18} />
+          </button>
         </div>
         <EntryForm {...props} />
       </Modal>
