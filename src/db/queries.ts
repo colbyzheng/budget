@@ -6,6 +6,7 @@ import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { PastEntry } from "@/lib/suggest";
+import type { CategorySum } from "@/lib/spending";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 import { monthRange, type Filters } from "@/lib/filters";
@@ -217,4 +218,22 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
         eq(transaction.type, "reimbursement"), isNull(transaction.reimbursesId)));
     return true;
   });
+}
+
+/** One month's expenses and reimbursements, summed per category (month = "2026-12").
+ *  Only those two types: transfers and income never count as spending. A row counts in its own month. */
+export async function monthCategorySums(userId: string, month: string): Promise<CategorySum[]> {
+  const [from, to] = monthRange(month);
+  const rows = await db
+    .select({ category: category.name, type: transaction.type, cents: sql<number>`sum(${transaction.amountCents})::int` })
+    .from(transaction)
+    .innerJoin(category, eq(category.id, transaction.categoryId))
+    .where(and(
+      eq(transaction.userId, userId),
+      inArray(transaction.type, ["expense", "reimbursement"]),
+      gte(transaction.date, from),
+      lt(transaction.date, to),
+    ))
+    .groupBy(category.name, transaction.type);
+  return rows as CategorySum[]; // the where clause guarantees only these two types
 }
