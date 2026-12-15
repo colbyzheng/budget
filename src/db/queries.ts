@@ -6,7 +6,7 @@ import { db } from ".";
 import { category, moneyAccount, subcategory, transaction } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { PastEntry } from "@/lib/suggest";
-import type { CategorySum } from "@/lib/spending";
+import type { SpendingSum } from "@/lib/spending";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 import { monthRange, type Filters } from "@/lib/filters";
@@ -220,20 +220,28 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
   });
 }
 
-/** One month's expenses and reimbursements, summed per category (month = "2026-12").
- *  Only those two types: transfers and income never count as spending. A row counts in its own month. */
-export async function monthCategorySums(userId: string, month: string): Promise<CategorySum[]> {
-  const [from, to] = monthRange(month);
+/** Expenses and reimbursements from `from` up to (not including) `to`, summed per day, category, account and type.
+ *  One trip feeds every dashboard view. Only those two types: transfers and income never count as spending. */
+export async function spendingSums(userId: string, from: string, to: string): Promise<SpendingSum[]> {
   const rows = await db
-    .select({ categoryId: category.id, category: category.name, type: transaction.type, cents: sql<number>`sum(${transaction.amountCents})::int` })
+    .select({
+      date: transaction.date,
+      categoryId: category.id,
+      category: category.name,
+      accountId: moneyAccount.id,
+      account: moneyAccount.name,
+      type: transaction.type,
+      cents: sql<number>`sum(${transaction.amountCents})::int`,
+    })
     .from(transaction)
     .innerJoin(category, eq(category.id, transaction.categoryId))
+    .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .where(and(
       eq(transaction.userId, userId),
       inArray(transaction.type, ["expense", "reimbursement"]),
       gte(transaction.date, from),
       lt(transaction.date, to),
     ))
-    .groupBy(category.id, category.name, transaction.type);
-  return rows as CategorySum[]; // the where clause guarantees only these two types
+    .groupBy(transaction.date, category.id, category.name, moneyAccount.id, moneyAccount.name, transaction.type);
+  return rows as SpendingSum[]; // the where clause guarantees only these two types
 }

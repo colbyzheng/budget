@@ -1,0 +1,145 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { categoryColor } from "@/lib/category-color";
+import { formatCents } from "@/lib/money";
+import type { Spending } from "@/lib/spending";
+import { monthName, ordinal, splitCents } from "./ui";
+
+type Props = {
+  month: string;
+  categories: Spending[];
+  /** Last month, for the pace mark: its total by the same day (this month only) and its full total. */
+  last: { month: string; byToday: number | null; total: number };
+  today: number | null; // day of the month when `month` is the current one
+};
+const VIEWS = { net: "Net", gross: "Gross" } as const;
+type View = keyof typeof VIEWS;
+
+// Hatched = the part of a category that came back (Gross view). Same hue, so it reads as "part of Food".
+const hatch = (color: string) =>
+  `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 25%, transparent) 3px 6px)`;
+
+/** The month as one number and one strip (the dashboard's central idea, Dec 15). Every other view is a lens on this. */
+export function MonthOverview({ month, categories, last, today }: Props) {
+  const [view, setView] = useState<View>("net");
+  const [focus, setFocus] = useState<string | null>(null); // category under the pointer: lights up its strip segment
+
+  const gross = view === "gross";
+  const amount = (c: Spending) => (gross ? c.expenseCents : c.spentCents);
+  const total = categories.reduce((t, c) => t + amount(c), 0);
+  const back = categories.reduce((t, c) => t + c.reimbursedCents, 0);
+  const shown = categories.filter((c) => amount(c) > 0).sort((a, b) => amount(b) - amount(a)); // biggest first in either view
+  const gotBack = categories.filter((c) => amount(c) <= 0 && c.reimbursedCents > 0);
+
+  // The pace mark only compares like with like: last month's net, so only in the Net view.
+  const mark = gross ? null : today ? last.byToday : last.total;
+  const scale = Math.max(total, gross ? 0 : last.total, 1);
+  const longest = Math.max(1, ...shown.map(amount));
+  const [dollars, cents] = splitCents(Math.abs(total)); // below $0 means more came back than went out
+  const lastName = monthName(last.month);
+  const diff = mark == null ? null : total - mark;
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <p className="text-[clamp(3rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em]">
+            {dollars}<span className="text-[0.45em] font-semibold tracking-normal text-muted">{cents}</span>
+          </p>
+          <p className="mt-3 text-muted">
+            {gross ? `went out${back > 0 ? `, ${formatCents(back)} came back` : ""}` : total < 0 ? "more came back than you spent" : "spent"}
+            {diff != null && (
+              <>
+                {" · "}
+                <span className={diff > 0 ? "font-medium text-ink" : "font-medium text-back"}>
+                  {formatCents(Math.abs(diff))} {diff > 0 ? "more" : "less"}
+                </span>{" "}
+                than {lastName}{today ? ` by the ${ordinal(today)}` : ""}
+              </>
+            )}
+          </p>
+        </div>
+        <div role="radiogroup" aria-label="How to count money that came back"
+          className="relative grid grid-cols-2 rounded-full bg-line/70 p-1 text-sm font-medium">
+          <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: gross ? "translateX(100%)" : "none" }} />
+          {(Object.keys(VIEWS) as View[]).map((v) => (
+            <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)}
+              title={v === "net" ? "Money that came back is taken off" : "Everything that went out; what came back is hatched"}
+              className={`relative min-h-9 rounded-full px-5 ${view === v ? "text-ink" : "text-muted hover:text-ink"}`}>
+              {VIEWS[v]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* The strip: this month's spending in category colours, on a track as long as last month's total. */}
+      <div className="relative mt-8">
+        <div className="flex h-4 w-full overflow-hidden rounded-full bg-line/70" role="img"
+          aria-label={shown.map((c) => `${c.name} ${formatCents(amount(c))}`).join(", ")}>
+          {shown.map((c) => (
+            <div key={c.id} className="h-full border-r-2 border-canvas transition-opacity duration-150 last:border-r-0"
+              style={{
+                width: `${(amount(c) / scale) * 100}%`,
+                opacity: focus && focus !== c.id ? 0.25 : 1,
+                background: gross && c.reimbursedCents > 0
+                  ? `linear-gradient(90deg, ${categoryColor(c.name)} ${(c.spentCents / c.expenseCents) * 100}%, transparent 0), ${hatch(categoryColor(c.name))}`
+                  : categoryColor(c.name),
+              }} />
+          ))}
+        </div>
+        {mark != null && mark > 0 && (
+          <div className="absolute -top-1.5 h-7 w-0.5 rounded-full bg-ink" style={{ left: `calc(${(mark / scale) * 100}% - 1px)` }}>
+            <span className={`absolute top-8 whitespace-nowrap text-xs text-muted ${mark / scale > 0.7 ? "right-0" : "left-0"}`}>
+              {lastName} {today ? `by the ${ordinal(today)}` : "total"}: {formatCents(mark)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {categories.length === 0 && (
+        <p className="mt-16 text-center text-muted">Nothing spent in {monthName(month)}. Press + to add a purchase.</p>
+      )}
+      <ul className="mt-12 grid gap-x-10 sm:grid-cols-2">
+        {[...shown, ...gotBack].map((c) => {
+          const color = categoryColor(c.name);
+          const positive = amount(c) > 0;
+          return (
+            <li key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}>
+              <Link href={`/transactions?month=${month}&category=${c.id}`}
+                onFocus={() => setFocus(c.id)} onBlur={() => setFocus(null)}
+                className="pressable -mx-3 block rounded-xl px-3 py-3 hover:bg-surface">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="flex items-center gap-2.5 font-medium">
+                    <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
+                    {c.name}
+                  </span>
+                  <span className="tabular-nums">
+                    {positive ? formatCents(amount(c)) : <span className="text-back">+{formatCents(-c.spentCents)} back</span>}
+                  </span>
+                </div>
+                {positive && (
+                  <div className="mt-2 flex items-center gap-3">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/70">
+                      <div className="h-full rounded-full transition-[width] duration-300 ease-out"
+                        style={{
+                          width: `${(amount(c) / longest) * 100}%`,
+                          background: gross && c.reimbursedCents > 0
+                            ? `linear-gradient(90deg, ${color} ${(c.spentCents / c.expenseCents) * 100}%, transparent 0), ${hatch(color)}`
+                            : color,
+                        }} />
+                    </div>
+                    {gross && c.reimbursedCents > 0 && (
+                      <span className="text-xs text-back tabular-nums">−{formatCents(c.reimbursedCents)}</span>
+                    )}
+                  </div>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

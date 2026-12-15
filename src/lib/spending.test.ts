@@ -1,15 +1,25 @@
 import { expect, test } from "vitest";
-import { spendingByCategory } from "./spending";
+import { addMonths, cumulativeByDay, spendingBy, type SpendingSum } from "./spending";
+
+const sum = (date: string, categoryId: string, type: SpendingSum["type"], cents: number): SpendingSum =>
+  ({ date, categoryId, category: categoryId, accountId: "a", account: "Card", type, cents });
 
 test("reimbursements come off spending, and a category can go below zero", () => {
   expect(
-    spendingByCategory([
-      { categoryId: "f", category: "Food", type: "expense", cents: 2000 },
-      { categoryId: "f", category: "Food", type: "reimbursement", cents: 5000 },
-      { categoryId: "u", category: "Fun", type: "expense", cents: 1000 },
-    ]),
+    spendingBy([
+      sum("2026-11-02", "Food", "expense", 2000),
+      sum("2026-11-03", "Food", "reimbursement", 5000),
+      sum("2026-11-04", "Fun", "expense", 1000),
+    ], "category"),
   ).toEqual([
-    { categoryId: "u", category: "Fun", expenseCents: 1000, reimbursedCents: 0, spentCents: 1000 },
-    { categoryId: "f", category: "Food", expenseCents: 2000, reimbursedCents: 5000, spentCents: -3000 },
+    { id: "Fun", name: "Fun", expenseCents: 1000, reimbursedCents: 0, spentCents: 1000 },
+    { id: "Food", name: "Food", expenseCents: 2000, reimbursedCents: 5000, spentCents: -3000 },
   ]);
+});
+
+test("running total by day covers the whole month, and months roll over the year", () => {
+  const days = cumulativeByDay([sum("2026-02-01", "Food", "expense", 500), sum("2026-02-03", "Food", "reimbursement", 200)], "2026-02");
+  expect(days).toHaveLength(28);
+  expect(days.slice(0, 4)).toEqual([500, 500, 300, 300]);
+  expect(addMonths("2026-01", -1)).toBe("2025-12");
 });

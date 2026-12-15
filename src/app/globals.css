@@ -1,26 +1,75 @@
 @import "tailwindcss";
 
+/* Theme (Dec 15): "the month as one number and one strip". Cool canvas, white cards, navy ink;
+   colour is reserved for the 7 categories, so it always means "this is a category". */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --canvas: #f3f5f9;
+  --surface: #ffffff;
+  --ink: #121826;
+  --muted: #5e6878;
+  --line: #e3e7ee;
+  --back: #0f7a3d; /* money that came back */
+  /* Category hues: the dataviz palette, checked for colour-blind separation. */
+  --cat-food: #257de0;
+  --cat-transport: #f47230;
+  --cat-event: #00b894;
+  --cat-purchases: #f2a600;
+  --cat-fun: #ee7fac;
+  --cat-subscriptions: #008a17;
+  --cat-gifts: #6a4ce2;
+  --cat-other: #9aa3b2;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --canvas: #0d121c;
+    --surface: #151c29;
+    --ink: #e9edf5;
+    --muted: #97a1b2;
+    --line: #232c3b;
+    --back: #4ade80;
+    --cat-food: #338ced;
+    --cat-transport: #e76624;
+    --cat-event: #00a888;
+    --cat-purchases: #d28e05;
+    --cat-fun: #e24d8b;
+    --cat-subscriptions: #0aac23;
+    --cat-gifts: #9887ef;
+    --cat-other: #6b7587;
   }
 }
 
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-back: var(--back);
+  --font-sans: var(--font-hanken);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-hanken), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; /* digits line up and don't jump when amounts change */
+}
+
+/* Every button and button-like link answers a press: a quick shrink, released with ease-out (Colby, Dec 15). */
+button, [role="button"], .pressable {
+  transition: transform 150ms ease-out, background-color 150ms ease-out, opacity 150ms ease-out;
+}
+button:not(:disabled):active, [role="button"]:active, .pressable:active {
+  transform: scale(0.97);
+  transition-duration: 70ms;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  button:active, [role="button"]:active, .pressable:active { transform: none; opacity: 0.7; }
 }

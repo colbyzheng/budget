@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 import { Suspense } from "react";
 import { getEntryOptions } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
@@ -7,15 +7,8 @@ import { getUserId } from "@/lib/session";
 import { AddPanel } from "./add-panel";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// One family for everything (design research, Dec 15); it has tabular figures for money columns.
+const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Budget",
@@ -34,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${hanken.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {children}

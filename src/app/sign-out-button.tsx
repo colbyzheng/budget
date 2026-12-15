@@ -7,7 +7,7 @@ export function SignOutButton() {
   const router = useRouter();
   return (
     <button
-      className="text-sm underline"
+      className="pressable rounded-full px-3 py-2 hover:bg-surface hover:text-ink"
       onClick={() => authClient.signOut().then(() => router.push("/sign-in"))}
     >
       Sign out
