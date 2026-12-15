@@ -225,7 +225,7 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
 export async function monthCategorySums(userId: string, month: string): Promise<CategorySum[]> {
   const [from, to] = monthRange(month);
   const rows = await db
-    .select({ category: category.name, type: transaction.type, cents: sql<number>`sum(${transaction.amountCents})::int` })
+    .select({ categoryId: category.id, category: category.name, type: transaction.type, cents: sql<number>`sum(${transaction.amountCents})::int` })
     .from(transaction)
     .innerJoin(category, eq(category.id, transaction.categoryId))
     .where(and(
@@ -234,6 +234,6 @@ export async function monthCategorySums(userId: string, month: string): Promise<
       gte(transaction.date, from),
       lt(transaction.date, to),
     ))
-    .groupBy(category.name, transaction.type);
+    .groupBy(category.id, category.name, transaction.type);
   return rows as CategorySum[]; // the where clause guarantees only these two types
 }
