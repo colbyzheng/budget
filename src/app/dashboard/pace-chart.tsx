@@ -64,7 +64,7 @@ export function PaceChart({ month, days, today, comparisons }: Props) {
       {header}
       {chart(false)}
       <Legend name={name} vs={vs} end={Math.max(days.length, vs?.days.length ?? 0)} />
-      <Modal open={full} onClose={() => setFull(false)}>
+      <Modal wide open={full} onClose={() => setFull(false)}>
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1">{header}</div>
           <button type="button" aria-label="Close" onClick={() => setFull(false)}

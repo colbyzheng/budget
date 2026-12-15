@@ -86,3 +86,50 @@ body:has(.dock > *) .fab { opacity: 0; translate: 0 1rem; pointer-events: none; 
 
 /* Hide amounts (the eye button): money blurs, e.g. for screenshots or showing the app to someone. */
 html.hide-amounts .amount { filter: blur(8px); user-select: none; }
+
+/* Pop-ups (Modal). Entrances ease in over the iOS sheet curve; exits are quicker and plainer.
+   The rule on [open] times the opening; the base rule times the closing. */
+dialog.sheet {
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* Vaul's drawer curve */
+  margin: auto auto 0;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  transition: translate 220ms ease-in, opacity 160ms ease-in, scale 160ms ease-in,
+    overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+dialog.sheet[open] {
+  transition: translate 500ms var(--ease-sheet), opacity 200ms ease-out, scale 260ms var(--ease-sheet),
+    overlay 500ms allow-discrete, display 500ms allow-discrete;
+}
+dialog.sheet::backdrop {
+  background: rgb(8 12 20 / 0);
+  transition: background-color 220ms, overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+dialog.sheet[open]::backdrop { background: rgb(8 12 20 / 0.45); }
+@starting-style { dialog.sheet[open]::backdrop { background: rgb(8 12 20 / 0); } }
+
+/* Phone: slides up from below, and the page behind shrinks a little, like an iOS sheet. */
+@media (width < 40rem) {
+  dialog.sheet { translate: 0 100%; }
+  dialog.sheet[open] { translate: 0 0; }
+  @starting-style { dialog.sheet[open] { translate: 0 100%; } }
+  body > main { transition: scale 500ms var(--ease-sheet), border-radius 500ms var(--ease-sheet); transform-origin: 50% 0; }
+  body:has(dialog.sheet[open]) > main { scale: 0.94; border-radius: 16px; overflow: hidden; }
+}
+/* Desktop: centred, pops in from 96% with a fade. */
+@media (width >= 40rem) {
+  dialog.sheet { margin: auto; width: calc(100% - 2rem); max-width: var(--sheet-width, 32rem); border-radius: 20px; opacity: 0; scale: 0.96; }
+  dialog.sheet[open] { opacity: 1; scale: 1; }
+  @starting-style { dialog.sheet[open] { opacity: 0; scale: 0.96; } }
+}
+dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  /* A plain fade only (Apple's reduced-motion guidance): no slide, no scale. */
+  dialog.sheet, dialog.sheet[open] { translate: 0 0; scale: 1; }
+  body:has(dialog.sheet[open]) > main { scale: 1; }
+}
