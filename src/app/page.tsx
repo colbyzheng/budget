@@ -56,7 +56,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         <MonthOverview month={month} today={day} accountId={picked} categories={spendingBy(inMonth(sums, month), "category")}
           last={{ month: lastMonth, total: lastDays.at(-1) ?? 0, byToday: day ? lastDays[Math.min(day, lastDays.length) - 1] : null }} />
       </div>
-      <div className="mt-12 grid gap-4">
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-4">{/* minmax: the wide bar row scrolls inside its card instead of widening the page */}
         <PaceChart key={`${month}-${picked}`} month={month} days={cumulativeByDay(sums, month)} today={day} comparisons={comparisons} />
         <MonthBars month={month} accountId={picked} months={span.slice(Math.max(first, 0)).map((m) => {
           const s = inMonth(sums, m);

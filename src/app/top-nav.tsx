@@ -12,16 +12,16 @@ export function TopNav() {
   const path = usePathname();
   if (path.startsWith("/sign-in")) return null;
   return (
-    <header className="mx-auto flex w-full max-w-4xl items-center gap-6 px-4 pt-4 sm:px-6">
+    <header className="mx-auto flex w-full max-w-4xl items-center gap-3 whitespace-nowrap px-4 pt-4 sm:gap-6 sm:px-6">
       <span className="text-lg font-bold tracking-tight">Budget</span>
-      <nav className="flex gap-1 self-stretch">
+      <nav className="flex self-stretch sm:gap-1">
         {PAGES.map((p) => {
           const here = p.href === "/" ? path === "/" : path.startsWith(p.href);
           return (
             <Link key={p.href} href={p.href} aria-current={here ? "page" : undefined}
-              className={`pressable relative px-3 py-3 text-sm font-medium ${here ? "text-ink" : "text-muted hover:text-ink"}`}>
+              className={`pressable relative px-2 py-3 text-sm font-medium sm:px-3 ${here ? "text-ink" : "text-muted hover:text-ink"}`}>
               {p.name}
-              {here && <span aria-hidden className="absolute inset-x-3 bottom-1.5 h-0.5 rounded-full bg-ink" />}
+              {here && <span aria-hidden className="absolute inset-x-2 bottom-1.5 sm:inset-x-3 h-0.5 rounded-full bg-ink" />}
             </Link>
           );
         })}

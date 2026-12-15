@@ -76,10 +76,13 @@ button.press-inner:active { transform: none; }
 .fab { transition: opacity 150ms ease-out, translate 200ms ease-out; }
 body:has(.dock > *) .fab { opacity: 0; translate: 0 1rem; pointer-events: none; }
 
-/* The ring follows the element's own corners (no fixed radius). */
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+/* The ring follows the element's own corners (no fixed radius). In the base layer, so a field's own
+   focus style (outline-none + an ink ring) wins instead of stacking two rings. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }

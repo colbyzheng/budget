@@ -135,7 +135,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted">
-            <tr><th className="w-10 py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} className="size-4 accent-[var(--ink)]" /></th>
+            <tr><th className="w-10 py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} className="size-4 align-middle accent-[var(--ink)]" /></th>
               <th className="px-2 font-medium">Date</th><th className="px-2 font-medium">Description</th><th className="px-2 font-medium">Account</th>
               <th className="px-2 font-medium">Category</th><th className="px-2 text-right font-medium">Amount</th><th className="w-20" /></tr>
           </thead>
@@ -150,7 +150,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
                 const transfer = r.type === "transfer";
                 return (
                   <tr key={r.id} className={`group border-t border-line/60 ${selected.has(r.id) ? "bg-canvas" : "hover:bg-canvas/50"}`}>
-                    <td className="py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select row" checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="size-4 accent-[var(--ink)]" /></td>
+                    <td className="py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select row" checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="size-4 align-middle accent-[var(--ink)]" /></td>
                     {cell(r, "date", shortDate(r.date), "date", "whitespace-nowrap tabular-nums text-muted")}
                     {cell(r, "description", r.description || <span className="text-muted">{r.type}</span>, "text", "font-medium")}
                     {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts, "text-muted")}
