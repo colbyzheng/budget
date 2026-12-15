@@ -17,7 +17,7 @@ import. v2 = automatic bank sync.
 - **Open questions:** v2 sync provider (Teller / Plaid / iOS Shortcuts / CSV / Gmail); real app name before M6.
 
 ## Key decisions cheat-sheet
-- Accounts: CapOne Savor, BofA Unlimited Cash (credit); BofA checking; Cash; Apple Cash; WBL
+- Accounts: CapOne Savor, BofA Unlimited Cash (credit); BofA checking; Cash; Apple Cash; Venmo; WBL
   (ClinCard prepaid); Pibank HYSA; Fidelity brokerage + Roth IRA; legacy "Credit (unspecified)".
 - Transaction types: expense / income / transfer / reimbursement (linked to the original expense).
 - Card payoff and investing deposits = transfers, never spending.

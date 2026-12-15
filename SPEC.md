@@ -18,6 +18,7 @@ Doubles as a public resume project.
 | BofA checking (debit card) | checking | computed |
 | Cash | cash | computed |
 | Apple Cash | wallet | computed |
+| Venmo | wallet | computed (when the balance is short, Venmo pulls the rest from BofA Checking: log that as a transfer) |
 | WBL (Wharton Behavioral Lab, ClinCard prepaid) | prepaid | computed |
 | Pibank HYSA | savings | manual snapshots + transfers |
 | Fidelity brokerage | investment | manual snapshots |
