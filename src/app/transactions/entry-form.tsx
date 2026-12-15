@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from "react";
 import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
 import { rankParents, type OwedExpense } from "@/lib/parents";
 import { suggestCategory, type PastEntry } from "@/lib/suggest";
@@ -22,10 +22,34 @@ type Props = {
 // Cleared after each save (unique per receipt). Everything else stays for the next entry (Colby, Dec 4).
 const PER_RECEIPT = ["amount", "description", "split", "people", "owed", "owedBy", "reimbursesId"];
 
-const inputCls = "w-full rounded border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
+// Stripe-style fields: 44px tall, 16px text (no zoom on iPhone), a hairline ring that turns ink on focus
+// and red when the field needs fixing.
+const inputCls =
+  "h-11 w-full rounded-xl bg-surface px-3 text-base shadow-[inset_0_0_0_1px_var(--line)] outline-none " +
+  "hover:shadow-[inset_0_0_0_1px_var(--muted)] focus:shadow-[inset_0_0_0_1.5px_var(--ink)] " +
+  "aria-invalid:shadow-[inset_0_0_0_1.5px_var(--danger)] has-[option[value='']:checked]:text-muted";
+
+const TYPE_HINT: Partial<Record<TxnType, string>> = {
+  reimbursement: "Money back for something you paid. Link it to the expense to take it off your spending.",
+  transfer: "Moving your own money, like paying a card or saving. Never counts as spending.",
+};
+
+/** What must be filled in before saving. Each message says how to fix it (no "invalid input"). */
+function check(v: Record<string, string>): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!v.date) e.date = "Pick a date.";
+  if (!parseCents(v.amount ?? "")) e.amount = "Enter an amount, like 12.50.";
+  if (!v.accountId) e.accountId = "Choose an account.";
+  if (v.type === "transfer" && !v.toAccountId) e.toAccountId = "Choose where the money went.";
+  if (v.type === "transfer" && v.toAccountId && v.toAccountId === v.accountId) e.toAccountId = "Pick a different account.";
+  if (v.type === "expense" && !v.categoryId) e.categoryId = "Choose a category.";
+  return e;
+}
 
 export function EntryForm({ accounts, categories, subcategories, owed, history, today, editing, onDone }: Props) {
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
+  const form = useRef<HTMLFormElement>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({}); // shown after a Save/Add that didn't pass
   const blank = { type: "expense", date: today };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
@@ -40,7 +64,8 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   }, null);
 
   const type = v.type as TxnType;
-  const set = (name: string, value: string) =>
+  const set = (name: string, value: string) => {
+    if (errors[name]) setErrors((old) => { const next = { ...old }; delete next[name]; return next; }); // fixing a field clears its message
     setV((old) => {
       const next = { ...old, [name]: value };
       if (name === "categoryId") Object.assign(next, { subcategoryId: "", suggested: "" }); // your pick; no Boba under Transport
@@ -58,16 +83,29 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       }
       return next;
     });
+  };
+  const errId = (name: string) => `${listId}-${name}-error`;
   // Props for a controlled input/select: one line per field instead of repeating name/value/onChange.
   const bind = (name: string) => ({
     name,
     value: v[name] ?? "",
     onChange: (e: { target: { value: string } }) => set(name, e.target.value),
     className: inputCls,
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? errId(name) : undefined,
   });
+  const err = (name: string) => ({ error: errors[name], errorId: errId(name) });
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); // we decide what clears, not the browser
+    const found = check(v);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      setMore(true); // the field may be one the phone hides until "More options"
+      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()); // straight to the first fix
+      return;
+    }
     const data = new FormData(e.currentTarget);
     startTransition(() => action(data));
   }
@@ -81,19 +119,26 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   const parents = rankParents(owedNow, parseCents(v.amount ?? "") ?? 0);
 
   return (
-    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <fieldset className="flex flex-wrap gap-2 sm:col-span-2">
-        {TXN_TYPES.map((t) => (
-          <label key={t} className={`cursor-pointer rounded-full border px-3 py-1 text-sm capitalize ${type === t ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black" : "border-zinc-300 dark:border-zinc-700"}`}>
-            <input type="radio" name="type" value={t} checked={type === t} onChange={() => set("type", t)} className="sr-only" />
-            {t}
-          </label>
-        ))}
+    // noValidate: our own messages under each field replace the browser's "Please fill out this field" bubble.
+    <form ref={form} noValidate onSubmit={onSubmit} className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
+      {/* First, since it decides which fields appear. Equal tabs, the chosen one raised (Stripe's tabs); 2×2 on a phone so "Reimbursement" fits. */}
+      <fieldset className="sm:col-span-2">
+        <legend className="sr-only">Type</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-line/70 p-1 sm:grid-cols-4">
+          {TXN_TYPES.map((t) => (
+            <label key={t} className={`pressable flex h-9 cursor-pointer items-center justify-center rounded-lg text-[13px] font-medium capitalize has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
+              type === t ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+              <input type="radio" name="type" value={t} checked={type === t} onChange={() => set("type", t)} className="sr-only" />
+              {t}
+            </label>
+          ))}
+        </div>
+        {TYPE_HINT[type] && <p className="mt-2 text-[13px] text-muted">{TYPE_HINT[type]}</p>}
       </fieldset>
 
-      <Field label="Date" className={extra}><input type="date" required {...bind("date")} /></Field>
+      <Field label="Date" className={extra} {...err("date")}><input type="date" {...bind("date")} /></Field>
       {/* autoFocus: the panel opens with the cursor here, so a phone shows the number pad. */}
-      <Field label="Amount"><input inputMode="decimal" placeholder="12.50" required autoFocus={!editing} {...bind("amount")} /></Field>
+      <Field label="Amount" {...err("amount")}><input inputMode="decimal" placeholder="12.50" autoFocus={!editing} {...bind("amount")} /></Field>
       {/* Right after Amount, so the suggested category below fills in as you type. */}
       <Field label="Description" wide>
         <input placeholder="Boba Guys" list={listId} autoComplete="off" {...bind("description")} />
@@ -104,16 +149,16 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       </Field>
 
 
-      <Field label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"}>
-        <Select {...bind("accountId")} required placeholder="Choose account" options={accounts} />
+      <Field label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
+        <Select {...bind("accountId")} placeholder="Choose account" options={accounts} />
       </Field>
       {type === "transfer" && (
-        <Field label="To"><Select {...bind("toAccountId")} required placeholder="Choose account" options={accounts} /></Field>
+        <Field label="To" {...err("toAccountId")}><Select {...bind("toAccountId")} placeholder="Choose account" options={accounts} /></Field>
       )}
 
       {type !== "transfer" && (
-        <Field label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`}>
-          <Select {...bind("categoryId")} required={type === "expense"} placeholder="None" options={categories} />
+        <Field label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`} {...err("categoryId")}>
+          <Select {...bind("categoryId")} placeholder="None" options={categories} />
         </Field>
       )}
       {type !== "transfer" && subs.length > 0 && (
@@ -139,7 +184,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
 
       {type === "expense" && (
         <label className={`flex items-center gap-2 text-sm sm:col-span-2 ${extra}`}>
-          <input type="checkbox" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")} />
+          <input type="checkbox" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")} className="size-4 accent-[var(--ink)]" />
           Split with others
         </label>
       )}
@@ -151,30 +196,43 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         </div>
       )}
 
-      <button type="button" onClick={() => setMore(!more)} className="text-left text-sm text-zinc-500 sm:hidden">
+      <button type="button" onClick={() => setMore(!more)} className="justify-self-start py-1 text-sm text-muted sm:hidden">
         {more ? "Fewer options ▴" : "More options ▾"}
       </button>
 
-      <div className="flex items-center gap-3 sm:col-span-2">
+      <div className="mt-1 flex items-center gap-2 sm:col-span-2">
         <button type="submit" disabled={pending}
-          className="rounded bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-black">
+          className="h-11 flex-1 rounded-xl bg-ink px-5 font-semibold text-canvas disabled:opacity-50 sm:flex-none">
           {pending ? "Saving…" : editing ? "Save" : "Add"}
         </button>
-        <button type="button" onClick={editing ? onDone : () => setV({ ...blank, type })}
-          className="rounded border border-zinc-300 px-4 py-2 dark:border-zinc-700">
+        <button type="button" onClick={editing ? onDone : () => { setV({ ...blank, type }); setErrors({}); }}
+          className="h-11 rounded-xl px-4 font-medium text-muted hover:bg-line/60 hover:text-ink">
           {editing ? "Cancel" : "Clear"}
         </button>
         {state && (
-          <p role="status" className={`text-sm ${state.ok ? "text-emerald-600" : "text-red-600"}`}>{state.message}</p>
+          <p role="status" className={`text-sm ${state.ok ? "text-back" : "text-[var(--danger)]"}`}>{state.message}</p>
         )}
       </div>
     </form>
   );
 }
 
-/** A label wrapped around one input. `wide` spans both columns on desktop; `className` e.g. hides it on a phone. */
-function Field({ label, wide, className = "", children }: { label: string; wide?: boolean; className?: string; children: React.ReactNode }) {
-  return <label className={`flex flex-col gap-1 text-sm ${wide ? "sm:col-span-2" : ""} ${className}`}>{label}{children}</label>;
+/** A label above one input, and the fix-it message under it when there is one. `wide` spans both columns on
+ *  desktop; `className` e.g. hides it on a phone. The input points at the message with aria-describedby. */
+function Field({ label, wide, className = "", error, errorId, children }: {
+  label: string; wide?: boolean; className?: string; error?: string; errorId?: string; children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""} ${className}`}>
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">{label}{children}</label>
+      {error && (
+        <p id={errorId} className="flex items-center gap-1.5 text-[13px] text-[var(--danger)]">
+          <svg aria-hidden width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-.9 4h1.8v5.2H9.1zm0 6.8h1.8v1.8H9.1z" /></svg>
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** A dropdown with a blank first option. */
