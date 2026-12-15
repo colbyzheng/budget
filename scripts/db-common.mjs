@@ -7,6 +7,7 @@ export const ACCOUNTS = [
   ["BofA Checking", "checking"],
   ["Cash", "cash"],
   ["Apple Cash", "wallet"],
+  ["Venmo", "wallet"], // pays from its balance; when short, log a transfer BofA Checking → Venmo first
   ["WBL (ClinCard)", "prepaid"],
   ["Pibank HYSA", "savings"],
   ["Fidelity Brokerage", "investment"],
