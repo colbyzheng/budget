@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { categoryColor, categoryRank } from "@/lib/category-color";
 import { formatCents } from "@/lib/money";
 import type { Spending } from "@/lib/spending";
+import { Modal } from "../transactions/modal";
+import { Icon } from "../ui-icon";
 import { card, cardTitle, monthName } from "./ui";
 
-type Props = { month: string; months: { month: string; total: number; categories: Spending[] }[] };
+type Props = { month: string; accountId?: string; months: { month: string; total: number; categories: Spending[] }[] };
 
 /** Every month with spending, side by side and stacked in category colours (Colby picked side-scrolling, Dec 15).
  *  Opens scrolled to the chosen month; pick a bar to open that month. */
-export function MonthBars({ month, months }: Props) {
+export function MonthBars({ month, accountId, months }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLAnchorElement>(null);
   // Centre the chosen month sideways only (scrollIntoView would also jump the page down to this card).
@@ -19,10 +21,27 @@ export function MonthBars({ month, months }: Props) {
     if (r && c) r.scrollLeft = c.offsetLeft - r.clientWidth / 2 + c.offsetWidth / 2;
   }, [month]);
   const top = Math.max(1, ...months.map((m) => m.total));
+  const [full, setFull] = useState(false);
 
   return (
     <section className={card}>
-      <h2 className={cardTitle}>Month by month</h2>
+      <div className="flex items-center justify-between">
+        <h2 className={cardTitle}>Month by month</h2>
+        <button type="button" aria-label="Full view" onClick={() => setFull(true)}
+          className="-my-2 flex size-9 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+          <Icon size={16} d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />
+        </button>
+      </div>
+      <Modal open={full} onClose={() => setFull(false)}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Month by month</h2>
+          <button type="button" aria-label="Close" onClick={() => setFull(false)}
+            className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+            <Icon size={18} d="M5 5l10 10M15 5L5 15" />
+          </button>
+        </div>
+        <MonthTable months={months} />
+      </Modal>
       {/* Bars keep a fixed width and the row scrolls, so 3 months or 24 read the same on a phone. */}
       <div ref={row} className="relative -mx-5 mt-5 overflow-x-auto px-5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
         <div className="flex h-56 w-max min-w-full items-end justify-end gap-3">
@@ -33,7 +52,7 @@ export function MonthBars({ month, months }: Props) {
               .sort((a, b) => categoryRank(a.name) - categoryRank(b.name));
             const height = parts.reduce((t, c) => t + c.spentCents, 0);
             return (
-              <Link key={m.month} ref={here ? current : undefined} href={`/?month=${m.month}`}
+              <Link key={m.month} ref={here ? current : undefined} href={`/?month=${m.month}${accountId ? `&account=${accountId}` : ""}`}
                 aria-current={here ? "page" : undefined}
                 className="pressable group flex h-full w-11 shrink-0 flex-col items-center justify-end gap-2 rounded-lg">
                 <span className={`amount text-xs tabular-nums ${here ? "font-semibold text-ink" : "text-muted"}`}>
@@ -57,5 +76,38 @@ export function MonthBars({ month, months }: Props) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Full view: the numbers behind the bars, category by month, like the old sheet's summary. */
+function MonthTable({ months }: { months: Props["months"] }) {
+  const names = [...new Set(months.flatMap((m) => m.categories.map((c) => c.name)))].sort((a, b) => categoryRank(a) - categoryRank(b));
+  const cell = (cents: number | undefined) => (cents ? formatCents(cents).replace(/\.\d\d$/, "") : "—");
+  const recent = [...months].reverse(); // newest first, as you'd read it
+  return (
+    <div className="-mx-6 overflow-x-auto px-6">
+      <table className="w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-muted">
+            <th className="sticky left-0 bg-surface py-2 pr-4 text-left font-medium">Category</th>
+            {recent.map((m) => <th key={m.month} className="whitespace-nowrap px-3 py-2 text-right font-medium">{monthName(m.month, true)} {m.month.slice(2, 4)}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {names.map((n) => (
+            <tr key={n} className="hover:bg-canvas">
+              <th className="sticky left-0 bg-surface py-2 pr-4 text-left font-medium">
+                <span className="flex items-center gap-2"><span aria-hidden className="size-2 rounded-full" style={{ background: categoryColor(n) }} />{n}</span>
+              </th>
+              {recent.map((m) => <td key={m.month} className="amount px-3 py-2 text-right">{cell(m.categories.find((c) => c.name === n)?.spentCents)}</td>)}
+            </tr>
+          ))}
+          <tr className="border-t border-line font-semibold">
+            <th className="sticky left-0 bg-surface py-2 pr-4 text-left">Total</th>
+            {recent.map((m) => <td key={m.month} className="amount px-3 py-2 text-right">{cell(m.total)}</td>)}
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }

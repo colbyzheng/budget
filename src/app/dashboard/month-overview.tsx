@@ -12,6 +12,7 @@ type Props = {
   /** Last month, for the pace mark: its total by the same day (this month only) and its full total. */
   last: { month: string; byToday: number | null; total: number };
   today: number | null; // day of the month when `month` is the current one
+  accountId?: string; // the account chip that's on, carried into category links
 };
 const VIEWS = { net: "Net", gross: "Gross" } as const;
 type View = keyof typeof VIEWS;
@@ -21,7 +22,7 @@ const hatch = (color: string) =>
   `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 25%, transparent) 3px 6px)`;
 
 /** The month as one number and one strip (the dashboard's central idea, Dec 15). Every other view is a lens on this. */
-export function MonthOverview({ month, categories, last, today }: Props) {
+export function MonthOverview({ month, categories, last, today, accountId }: Props) {
   const [view, setView] = useState<View>("net");
   const [focus, setFocus] = useState<string | null>(null); // category under the pointer: lights up its strip segment
 
@@ -44,20 +45,22 @@ export function MonthOverview({ month, categories, last, today }: Props) {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
+          {/* Apple Card style: a quiet label above the number, one plain sentence below it. */}
+          <p className="mb-1 text-sm font-medium text-muted">
+            {gross ? "Went out" : total < 0 ? "Came back" : "Total spending"}
+          </p>
           <p className="amount text-[clamp(3rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em]">
             {dollars}<span className="text-[0.45em] font-semibold tracking-normal text-muted">{cents}</span>
           </p>
           <p className="mt-3 text-muted">
-            {gross ? `went out${back > 0 ? `, ${formatCents(back)} came back` : ""}` : total < 0 ? "more came back than you spent" : "spent"}
-            {diff != null && (
-              <>
-                {" · "}
-                <span className={`amount font-medium ${diff > 0 ? "text-ink" : "text-back"}`}>
-                  {formatCents(Math.abs(diff))} {diff > 0 ? "more" : "less"}
-                </span>{" "}
-                than {lastName}{today ? ` by the ${ordinal(today)}` : ""}
-              </>
-            )}
+            {gross
+              ? back > 0 && <><span className="amount font-medium text-back">{formatCents(back)}</span> came back, so you spent <span className="amount font-medium text-ink">{formatCents(total - back)}</span>.</>
+              : diff != null && (diff === 0 ? <>The same as {lastName}{today ? " so far" : ""}.</> : (
+                <>
+                  <span className={`amount font-medium ${diff > 0 ? "text-ink" : "text-back"}`}>{formatCents(Math.abs(diff))} {diff > 0 ? "more" : "less"}</span>
+                  {today ? ` than this point in ${lastName}.` : ` than all of ${lastName}.`}
+                </>
+              ))}
           </p>
         </div>
         <div role="radiogroup" aria-label="How to count money that came back"
@@ -114,7 +117,7 @@ export function MonthOverview({ month, categories, last, today }: Props) {
           const positive = amount(c) > 0;
           return (
             <li key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}>
-              <Link href={`/transactions?month=${month}&category=${c.id}`}
+              <Link href={`/transactions?month=${month}&category=${c.id}${accountId ? `&account=${accountId}` : ""}`}
                 onFocus={() => setFocus(c.id)} onBlur={() => setFocus(null)}
                 className="pressable -mx-3 block rounded-xl px-3 py-3 hover:bg-surface">
                 <div className="flex items-baseline justify-between gap-3">

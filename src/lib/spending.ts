@@ -58,3 +58,11 @@ export function daysIn(month: string): number {
   const [y, m] = month.split("-").map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
+
+/** Day-by-day average of several months' running totals (for "vs 3-month average"). A shorter month
+ *  holds its final total for the missing days, so February doesn't drag the 30th and 31st down. */
+export function averageDays(months: number[][]): number[] {
+  const length = Math.max(0, ...months.map((m) => m.length));
+  return Array.from({ length }, (_, d) =>
+    Math.round(months.reduce((t, m) => t + (m[d] ?? m.at(-1) ?? 0), 0) / months.length));
+}

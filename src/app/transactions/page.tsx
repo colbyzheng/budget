@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { getEntryOptions, listTransactions } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
 import { parseFilters } from "@/lib/filters";
@@ -26,11 +25,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
-    <main className="mx-auto max-w-4xl p-4 sm:p-6">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Transactions</h1>
-        <Link href="/" className="text-sm text-zinc-500 hover:underline">Home</Link>
-      </div>
+    <main className="mx-auto w-full max-w-4xl px-4 pb-24 pt-8 sm:px-6">
+      <h1 className="mb-6 text-3xl font-bold tracking-tight">Transactions</h1>
       <Suspense fallback={<div className="h-64 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />}>
         <Content searchParams={searchParams} />
       </Suspense>

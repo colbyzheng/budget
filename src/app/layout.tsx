@@ -6,6 +6,7 @@ import { todayLocal } from "@/lib/dates";
 import { getUserId } from "@/lib/session";
 import { AddPanel } from "./add-panel";
 import { hideAmountsScript } from "./hide-amounts";
+import { TopNav } from "./top-nav";
 import "./globals.css";
 
 // One family for everything (design research, Dec 15); it has tabular figures for money columns.
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: hideAmountsScript }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <Suspense><TopNav /></Suspense>
         {children}
         {/* Session + DB reads stream in behind Suspense (Cache Components rule). */}
         <Suspense><SignedInAddPanel /></Suspense>
