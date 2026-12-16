@@ -25,7 +25,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 pb-24 pt-8 sm:px-6">
+    <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
       <h1 className="mb-6 text-3xl font-bold tracking-tight">Transactions</h1>
       <Suspense fallback={<div className="h-64 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />}>
         <Content searchParams={searchParams} />

@@ -7,12 +7,16 @@ import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, updateTransaction, type ActionState } from "./actions";
 
 type Opt = { id: string; name: string };
+type Trip = Opt & { startDate: string; endDate: string };
+/** Trips whose dates include `date`. */
+const tripsOn = (trips: Trip[], date: string) => trips.filter((t) => t.startDate <= date && date <= t.endDate);
 type Props = {
   accounts: Opt[];
   categories: Opt[];
   subcategories: (Opt & { categoryId: string })[];
   owed: OwedExpense[];
   history: PastEntry[];
+  trips: Trip[];
   today: string;
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
   editing?: { id: string; fields: Record<string, string> };
@@ -46,11 +50,12 @@ function check(v: Record<string, string>): Record<string, string> {
   return e;
 }
 
-export function EntryForm({ accounts, categories, subcategories, owed, history, today, editing, onDone }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, history, trips, today, editing, onDone }: Props) {
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({}); // shown after a Save/Add that didn't pass
-  const blank = { type: "expense", date: today };
+  // During a trip, new entries start linked to it (you can clear it).
+  const blank = { type: "expense", date: today, tripId: tripsOn(trips, today)[0]?.id ?? "" };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
   const [more, setMore] = useState(!!editing); // editing shows every field
@@ -69,6 +74,8 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
     setV((old) => {
       const next = { ...old, [name]: value };
       if (name === "categoryId") Object.assign(next, { subcategoryId: "", suggested: "" }); // your pick; no Boba under Transport
+      // A new date outside the chosen trip moves it to the trip on that date, if any.
+      if (name === "date" && !tripsOn(trips, value).some((t) => t.id === next.tripId)) next.tripId = tripsOn(trips, value)[0]?.id ?? "";
       // Auto-suggest fills the category only while it's empty or still our own guess, never over your pick (Colby, Dec 4).
       if ((name === "description" || name === "type") && (!next.categoryId || next.suggested)) {
         const s = suggestCategory(next.type as TxnType, next.description ?? "", history);
@@ -184,6 +191,12 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
               name: `${p.description || "Expense"}, ${p.date} (${p.owedBy ?? "someone"} owes ${formatCents(p.remainingCents)})`,
             }))} />
         </Field>
+      )}
+
+      {/* Only when a trip covers this date (or it's already linked), so it isn't noise the rest of the year. */}
+      {(v.tripId || tripsOn(trips, v.date ?? "").length > 0) && (
+        <Field label="Trip (optional)"><Select {...bind("tripId")} placeholder="Not on a trip"
+          options={trips.filter((t) => t.id === v.tripId || tripsOn([t], v.date ?? "").length)} /></Field>
       )}
 
       {type === "expense" && (

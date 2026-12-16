@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addMonths, averageDays, cumulativeByDay, spendingBy, type SpendingSum } from "./spending";
+import { addMonths, averageDays, cumulativeByDay, spendingBy, type SpendingSum, weekdayAverages } from "./spending";
 
 const sum = (date: string, categoryId: string, type: SpendingSum["type"], cents: number): SpendingSum =>
   ({ date, categoryId, category: categoryId, accountId: "a", account: "Card", type, cents });
@@ -26,4 +26,12 @@ test("running total by day covers the whole month, and months roll over the year
 
 test("3-month average: a short month holds its total for the days it doesn't have", () => {
   expect(averageDays([[100, 200, 300], [300, 300], [200, 400, 600]])).toEqual([200, 300, 400]);
+});
+
+test("weekdayAverages divides each weekday's spending by how many of that weekday the range had", () => {
+  const sum = (date: string, cents: number) => ({ date, cents, type: "expense" as const, categoryId: "c", category: "Food", accountId: "a", account: "Card" });
+  // Dec 1–14, 2026: two of every weekday. Both Tuesdays (Dec 1, 8) spent; Wednesdays none.
+  const avg = weekdayAverages([sum("2026-12-01", 1000), sum("2026-12-08", 3000)], "2026-12-01", "2026-12-14");
+  expect(avg[2]).toBe(2000);
+  expect(avg[3]).toBe(0);
 });

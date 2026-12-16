@@ -43,7 +43,7 @@ export function MonthBars({ month, accountId, months }: Props) {
         <MonthTable months={months} />
       </Modal>
       {/* Bars keep a fixed width and the row scrolls, so 3 months or 24 read the same on a phone. */}
-      <div ref={row} className="relative -mx-5 mt-5 overflow-x-auto px-5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+      <div ref={row} data-no-swipe className="relative -mx-5 mt-5 overflow-x-auto px-5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
         <div className="flex h-56 w-max min-w-full items-end justify-end gap-3">
           {months.map((m) => {
             const here = m.month === month;

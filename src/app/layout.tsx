@@ -5,6 +5,7 @@ import { getEntryOptions } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
 import { getUserId } from "@/lib/session";
 import { AddPanel } from "./add-panel";
+import { Backdrop } from "./backdrop";
 import { hideAmountsScript } from "./hide-amounts";
 import { TopNav } from "./top-nav";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: hideAmountsScript }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <Backdrop />
         <Suspense><TopNav /></Suspense>
         {children}
         {/* Session + DB reads stream in behind Suspense (Cache Components rule). */}

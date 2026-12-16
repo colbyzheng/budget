@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
-/* Theme (Dec 15): "the month as one number and one strip". Cool canvas, white cards, navy ink;
-   colour is reserved for the 7 categories, so it always means "this is a category". */
+/* Theme (Dec 15): "the month as one number and one strip". White cards, navy ink; colour is reserved for
+   the 7 categories, so it always means "this is a category". Backgrounds (Dec 16, backdrop.tsx): light is
+   rice paper under an ink-wash landscape, dark is a neon night a step lighter than before. */
 :root {
-  --canvas: #f3f5f9;
+  --canvas: #f5f4f0;
   --surface: #ffffff;
   --ink: #121826;
   --muted: #5e6878;
@@ -23,11 +24,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #0d121c;
-    --surface: #151c29;
-    --ink: #e9edf5;
-    --muted: #97a1b2;
-    --line: #232c3b;
+    --canvas: #121a2e;
+    --surface: #1a2338;
+    --ink: #eef1f8;
+    --muted: #a0a9bc;
+    --line: #2a3550;
     --back: #4ade80;
     --danger: #f87171;
     --cat-food: #338ced;
@@ -147,11 +148,21 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
   body:has(dialog.sheet[open]) > main { scale: 1; }
 }
 
-/* Filter menu: sits under its button where the browser can anchor it; elsewhere it opens centred. */
+/* Menus (filter, month grid): sit under their button where the browser can anchor them; elsewhere they open centred.
+   Each button sets its own anchor name and its menu points at it. */
 .filter-anchor { anchor-name: --filter; }
+.month-anchor { anchor-name: --month; }
 .menu-popover { margin: auto; }
 @supports (position-area: bottom) {
   .menu-popover { position-anchor: --filter; margin: 6px 0 0; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-block; }
+  .menu-popover.for-month { position-anchor: --month; }
+}
+
+/* The backdrop shows the scene that matches the colour scheme. */
+.backdrop-neon { display: none; }
+@media (prefers-color-scheme: dark) {
+  .backdrop-ink { display: none; }
+  .backdrop-neon { display: block; }
 }
 
 /* Scroll to reveal: rows fade up as they scroll into view (Apple's product pages; CSS scroll-driven, no JS). */

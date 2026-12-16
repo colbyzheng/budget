@@ -37,13 +37,26 @@ export function spendingBy(sums: SpendingSum[], by: "category" | "account"): Spe
   return [...out.values()].sort((a, b) => b.spentCents - a.spentCents);
 }
 
+/** Spent on each day of `month`: [day 1, day 2, …] (the calendar). */
+export function dailySpent(sums: SpendingSum[], month: string): number[] {
+  const perDay = new Array<number>(daysIn(month)).fill(0);
+  for (const s of inMonth(sums, month)) perDay[Number(s.date.slice(8, 10)) - 1] += signed(s);
+  return perDay;
+}
+
 /** Running total through each day of `month`: [day 1, day 1–2, …], one entry per day of the month. */
 export function cumulativeByDay(sums: SpendingSum[], month: string): number[] {
-  const days = daysIn(month);
-  const perDay = new Array<number>(days).fill(0);
-  for (const s of inMonth(sums, month)) perDay[Number(s.date.slice(8, 10)) - 1] += signed(s);
   let run = 0;
-  return perDay.map((c) => (run += c));
+  return dailySpent(sums, month).map((c) => (run += c));
+}
+
+/** Average spent per day for each weekday (0 = Sunday) over the days from `from` to `to`, inclusive.
+ *  Divides by how many of that weekday there were, so a month with five Fridays isn't counted as heavier. */
+export function weekdayAverages(sums: SpendingSum[], from: string, to: string): number[] {
+  const total = new Array<number>(7).fill(0), count = new Array<number>(7).fill(0);
+  for (let d = new Date(`${from}T12:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) count[d.getUTCDay()]++;
+  for (const s of sums) if (s.date >= from && s.date <= to) total[new Date(`${s.date}T12:00:00Z`).getUTCDay()] += signed(s);
+  return total.map((t, i) => (count[i] ? Math.round(t / count[i]) : 0));
 }
 
 /** "2026-12", -1 → "2026-11". */

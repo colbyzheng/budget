@@ -20,6 +20,7 @@ export type TxnInput = {
   owedCents: number | null;
   owedBy: string | null;
   splitPeople: number | null;
+  tripId: string | null; // any type can be part of a trip
 };
 
 // Which type each optional field belongs to. A filled field outside its type is rejected.
@@ -89,6 +90,7 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
       owedCents,
       owedBy: get("owedBy"),
       splitPeople,
+      tripId: get("tripId"),
     },
   };
 }
@@ -108,6 +110,7 @@ export function toFields(t: TxnInput): Record<string, string> {
     owed: t.owedCents == null ? null : centsToInput(t.owedCents), owedBy: t.owedBy,
     split: t.owedCents == null ? null : "1", // ticks "Split with others" so the owed fields show
     people: t.splitPeople?.toString() ?? null,
+    tripId: t.tripId,
   };
   return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => !!e[1]));
 }

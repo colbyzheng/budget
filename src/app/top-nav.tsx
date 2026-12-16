@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { HideAmounts } from "./hide-amounts";
 import { SignOutButton } from "./sign-out-button";
 
-const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }];
+const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/trips", name: "Trips" }];
 
 /** One bar on every signed-in page, so it never changes under you (Linear/Stripe style: quiet text tabs,
  *  the current page in ink with a 2px underline). */
@@ -12,7 +12,7 @@ export function TopNav() {
   const path = usePathname();
   if (path.startsWith("/sign-in")) return null;
   return (
-    <header className="mx-auto flex w-full max-w-4xl items-center gap-3 whitespace-nowrap px-4 pt-4 sm:gap-6 sm:px-6">
+    <header className="mx-auto flex w-full max-w-[90rem] items-center gap-3 whitespace-nowrap px-4 pt-4 sm:gap-6 sm:px-6 lg:px-10">
       <span className="text-lg font-bold tracking-tight">Budget</span>
       <nav className="flex self-stretch sm:gap-1">
         {PAGES.map((p) => {

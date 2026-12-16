@@ -98,7 +98,7 @@ function Lines({ days, span, vs, read, setDay, tall, label }: {
   return (
     <div className="relative mt-4">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={`w-full touch-none ${tall ? "h-80" : "h-44"}`}
-        onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setDay(null)} role="img" aria-label={label}>
+        data-no-swipe onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setDay(null)} role="img" aria-label={label}>
         {ticks.map((t) => (
           <line key={t} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         ))}
