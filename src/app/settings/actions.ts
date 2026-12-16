@@ -1,0 +1,51 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { getSettings, saveSettings } from "@/db/settings";
+import { hashPin, PIN_LOCK_MS, PIN_TRIES, pinMatches, validPin } from "@/lib/pin";
+import { requireUserId } from "@/lib/session";
+import { parseLayout } from "@/lib/widgets";
+
+export type PinResult = { ok: boolean; message?: string };
+
+export async function hasPin(): Promise<boolean> {
+  return !!(await getSettings(await requireUserId()))?.pinHash;
+}
+
+/** First time only: there's no PIN yet, so this sets one. Changing it later goes through checkPin first. */
+export async function setPin(pin: string): Promise<PinResult> {
+  const userId = await requireUserId();
+  if (!validPin(pin)) return { ok: false, message: "Use 4 to 8 digits." };
+  if ((await getSettings(userId))?.pinHash) return { ok: false, message: "You already have a PIN." };
+  await saveSettings(userId, { pinHash: hashPin(pin), pinFailures: 0, pinLockedUntil: null });
+  return { ok: true };
+}
+
+/** Right PIN → shows amounts. 5 wrong in a row → locked for 5 minutes, so it can't be guessed by trying them all. */
+export async function checkPin(pin: string): Promise<PinResult> {
+  const userId = await requireUserId();
+  const s = await getSettings(userId);
+  if (!s?.pinHash) return { ok: false, message: "Set a PIN first." };
+  const now = Date.now();
+  if (s.pinLockedUntil && s.pinLockedUntil.getTime() > now) {
+    const min = Math.ceil((s.pinLockedUntil.getTime() - now) / 60_000);
+    return { ok: false, message: `Too many tries. Try again in ${min} min.` };
+  }
+  if (validPin(pin) && pinMatches(pin, s.pinHash)) {
+    await saveSettings(userId, { pinFailures: 0, pinLockedUntil: null });
+    return { ok: true };
+  }
+  const failures = s.pinFailures + 1;
+  const locked = failures >= PIN_TRIES;
+  await saveSettings(userId, { pinFailures: locked ? 0 : failures, pinLockedUntil: locked ? new Date(now + PIN_LOCK_MS) : null });
+  return { ok: false, message: locked ? "Too many tries. Locked for 5 min." : `Wrong PIN. ${PIN_TRIES - failures} tries left.` };
+}
+
+/** The home page's widget order and sizes. Checked against the known widgets before saving. */
+export async function saveLayout(layout: unknown): Promise<PinResult> {
+  const userId = await requireUserId();
+  const parsed = parseLayout(layout);
+  if (!parsed) return { ok: false, message: "Couldn't save that layout." };
+  await saveSettings(userId, { homeLayout: parsed });
+  revalidatePath("/");
+  return { ok: true };
+}

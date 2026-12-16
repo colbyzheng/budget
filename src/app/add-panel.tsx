@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { EntryForm } from "./transactions/entry-form";
-import { Modal } from "./transactions/modal";
+import { Modal } from "./modal";
 import { Icon } from "./ui-icon";
 
 /** The + button and slide-in Add panel, on every signed-in page (Colby, Dec 4).

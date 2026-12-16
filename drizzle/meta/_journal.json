@@ -22,6 +22,13 @@
       "when": 1796379154593,
       "tag": "0002_minor_korg",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797405677856,
+      "tag": "0003_mushy_kid_colt",
+      "breakpoints": true
     }
   ]
 }

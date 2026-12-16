@@ -8,8 +8,10 @@ import { useEffect, useRef } from "react";
  *  Escape, the backdrop, or a flick closes it. `instant` skips the animation (keyboard opens shouldn't animate).
  *  ⋯ edit renders it only while open, so each open starts fresh (Colby, Dec 4).
  *  The Add panel keeps it mounted and toggles `open`, so a half-typed receipt survives closing. */
-export function Modal({ open = true, wide, instant, onClose, children }: {
-  open?: boolean; wide?: boolean; instant?: boolean; onClose: () => void; children: React.ReactNode;
+const WIDTHS = { narrow: "22rem", normal: "32rem", wide: "48rem" };
+
+export function Modal({ open = true, width = "normal", instant, onClose, children }: {
+  open?: boolean; width?: keyof typeof WIDTHS; instant?: boolean; onClose: () => void; children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ y: number; t: number } | null>(null);
@@ -40,7 +42,7 @@ export function Modal({ open = true, wide, instant, onClose, children }: {
       // A press that starts on the dialog itself (not the inner box) is on the dimmed backdrop.
       // pointerdown, not click: dragging out of a text box and letting go on the backdrop won't close it.
       onPointerDown={(e) => e.target === ref.current && ref.current.close()}
-      className={`sheet ${instant ? "instant" : ""}`} style={{ "--sheet-width": wide ? "48rem" : "32rem" } as React.CSSProperties}>
+      className={`sheet ${instant ? "instant" : ""}`} style={{ "--sheet-width": WIDTHS[width] } as React.CSSProperties}>
       <div className="flex h-7 cursor-grab touch-none items-end justify-center sm:hidden"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, t: e.timeStamp }; }}
         onPointerMove={move} onPointerUp={release} onPointerCancel={release}>

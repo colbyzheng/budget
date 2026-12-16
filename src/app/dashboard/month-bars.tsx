@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { categoryColor, categoryRank } from "@/lib/category-color";
 import { formatCents } from "@/lib/money";
 import type { Spending } from "@/lib/spending";
-import { Modal } from "../transactions/modal";
+import { Modal } from "../modal";
 import { Icon } from "../ui-icon";
 import { card, cardTitle, monthName } from "./ui";
 
@@ -32,7 +32,7 @@ export function MonthBars({ month, accountId, months }: Props) {
           <Icon size={16} d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />
         </button>
       </div>
-      <Modal wide open={full} onClose={() => setFull(false)}>
+      <Modal width="wide" open={full} onClose={() => setFull(false)}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Month by month</h2>
           <button type="button" aria-label="Close" onClick={() => setFull(false)}

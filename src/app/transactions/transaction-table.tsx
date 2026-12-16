@@ -6,7 +6,7 @@ import { formatCents, signedAmount } from "@/lib/money";
 import { toFields } from "@/lib/txn-input";
 import { bulkEditTransactions, deleteTransaction, undoDelete, updateTransaction, type ActionState } from "./actions";
 import { EntryForm } from "./entry-form";
-import { Modal } from "./modal";
+import { Modal } from "../modal";
 import { Icon } from "../ui-icon";
 import { box, dock, floatingBar } from "./ui";
 

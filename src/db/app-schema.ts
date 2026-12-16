@@ -9,6 +9,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -77,6 +78,23 @@ export const tag = pgTable(
   (t) => [uniqueIndex("tag_user_name").on(t.userId, sql`lower(${t.name})`)],
 ).enableRLS();
 
+// A trip groups transactions (Colby, Dec 16): name + dates; transactions in those dates are offered to link.
+export const trip = pgTable(
+  "trip",
+  {
+    id: id(),
+    userId: userId(),
+    name: text("name").notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("trip_user_start").on(t.userId, t.startDate),
+    check("trip_dates_in_order", sql`${t.endDate} >= ${t.startDate}`),
+  ],
+).enableRLS();
+
 export const transaction = pgTable(
   "transaction",
   {
@@ -104,6 +122,8 @@ export const transaction = pgTable(
     owedBy: text("owed_by"),
     // Head count for an even split, so editing can show it again. Empty when "owed" was typed by hand.
     splitPeople: integer("split_people"),
+    // Deleting a trip keeps its transactions, unlinked.
+    tripId: text("trip_id").references(() => trip.id, { onDelete: "set null" }),
     source: txnSource("source").notNull().default("manual"),
     externalId: text("external_id"),
     ...timestamps,
@@ -190,4 +210,14 @@ export const pushSubscription = pgTable("push_subscription", {
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
   ...timestamps,
+}).enableRLS();
+
+// One row per user (Colby, Dec 16): the PIN that shows hidden amounts, and the home page's widget layout.
+export const userSettings = pgTable("user_settings", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  pinHash: text("pin_hash"), // "salt:hash" from scrypt; never the PIN itself
+  pinFailures: integer("pin_failures").notNull().default(0),
+  pinLockedUntil: timestamp("pin_locked_until"), // 5 wrong PINs lock it for a while
+  homeLayout: jsonb("home_layout"), // [{ id, size }] in order; null = the default layout
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }).enableRLS();
