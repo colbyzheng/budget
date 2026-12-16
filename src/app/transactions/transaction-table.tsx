@@ -55,7 +55,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
     setSelected((old) => {
       const all = ids.every((id) => old.has(id));
       const next = new Set(old);
-      for (const id of ids) all ? next.delete(id) : next.add(id);
+      for (const id of ids) if (all) next.delete(id); else next.add(id);
       return next;
     });
   const check = (ids: string[], label: string) => {
