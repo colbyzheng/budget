@@ -50,14 +50,22 @@ export function TransactionTable({ rows, ...formProps }: Props) {
     startTransition(async () => setStatus(await undoDelete(d)));
   }
 
-  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const toggle = (id: string) =>
+  /** Tick or untick a group: the whole table, a month, or one row. A part-ticked group ticks all of it. */
+  const toggle = (ids: string[]) =>
     setSelected((old) => {
+      const all = ids.every((id) => old.has(id));
       const next = new Set(old);
-      if (!next.delete(id)) next.add(id);
+      for (const id of ids) all ? next.delete(id) : next.add(id);
       return next;
     });
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+  const check = (ids: string[], label: string) => {
+    const n = ids.filter((id) => selected.has(id)).length;
+    return (
+      <input type="checkbox" aria-label={label} checked={n > 0 && n === ids.length} onChange={() => toggle(ids)}
+        ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length; }} // the "–" box: some of the month is ticked
+        className="size-4 align-middle accent-[var(--ink)]" />
+    );
+  };
 
   /** Bulk edit the ticked rows; all or nothing on the server. Clears the selection only on success. */
   function applyBulk(patch: { accountId?: string; categoryId?: string; subcategoryId?: string }) {
@@ -135,22 +143,23 @@ export function TransactionTable({ rows, ...formProps }: Props) {
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted">
-            <tr><th className="w-10 py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} className="size-4 align-middle accent-[var(--ink)]" /></th>
+            <tr><th className="w-10 py-3 pl-4 pr-2">{check(rows.map((r) => r.id), "Select all")}</th>
               <th className="px-2 font-medium">Date</th><th className="px-2 font-medium">Description</th><th className="px-2 font-medium">Account</th>
               <th className="px-2 font-medium">Category</th><th className="px-2 text-right font-medium">Amount</th><th className="w-20" /></tr>
           </thead>
           {[...months].map(([month, list]) => (
             <tbody key={month}>
               <tr className="border-t border-line bg-canvas/60">
-                <th colSpan={5} className="py-2.5 pl-4 pr-2 text-left font-semibold">{monthTitle(month)}</th>
+                <td className="py-2.5 pl-4 pr-2">{check(list.map((r) => r.id), `Select ${monthTitle(month)}`)}</td>
+                <th colSpan={4} className="px-2 py-2.5 text-left font-semibold">{monthTitle(month)}</th>
                 <td className="amount px-2 py-2.5 text-right text-xs text-muted tabular-nums">Spent {formatCents(list.reduce((t, r) => t + spent(r), 0))}</td>
                 <td />
               </tr>
               {list.map((r) => {
                 const transfer = r.type === "transfer";
                 return (
-                  <tr key={r.id} className={`group border-t border-line/60 ${selected.has(r.id) ? "bg-canvas" : "hover:bg-canvas/50"}`}>
-                    <td className="py-3 pl-4 pr-2"><input type="checkbox" aria-label="Select row" checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="size-4 align-middle accent-[var(--ink)]" /></td>
+                  <tr key={r.id} className={`reveal group border-t border-line/60 ${selected.has(r.id) ? "bg-canvas" : "hover:bg-canvas/50"}`}>
+                    <td className="py-3 pl-4 pr-2">{check([r.id], "Select row")}</td>
                     {cell(r, "date", shortDate(r.date), "date", "whitespace-nowrap tabular-nums text-muted")}
                     {cell(r, "description", r.description || <span className="text-muted">{r.type}</span>, "text", "font-medium")}
                     {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts, "text-muted")}

@@ -84,7 +84,8 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
           {shown.map((c) => {
             const share = amount(c) / scale;
             return (
-              <div key={c.id} className="flex h-full min-w-0 items-center overflow-hidden border-r-2 border-canvas px-2 transition-opacity duration-150 last:border-r-0"
+              <div key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}
+                className="flex h-full min-w-0 items-center overflow-hidden border-r-2 border-canvas px-2 transition-opacity duration-150 last:border-r-0"
                 style={{
                   width: `${share * 100}%`,
                   opacity: focus && focus !== c.id ? 0.25 : 1,
@@ -119,7 +120,7 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
             <li key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}>
               <Link href={`/transactions?month=${month}&category=${c.id}${accountId ? `&account=${accountId}` : ""}`}
                 onFocus={() => setFocus(c.id)} onBlur={() => setFocus(null)}
-                className="pressable -mx-3 block rounded-xl px-3 py-3 hover:bg-surface">
+                className={`pressable -mx-3 block rounded-xl px-3 py-3 transition-colors hover:bg-surface ${focus === c.id ? "bg-surface" : ""}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-center gap-2.5 font-medium">
                     <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />

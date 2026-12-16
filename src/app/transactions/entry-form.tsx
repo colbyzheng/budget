@@ -124,10 +124,14 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       {/* First, since it decides which fields appear. Equal tabs, the chosen one raised (Stripe's tabs); 2×2 on a phone so "Reimbursement" fits. */}
       <fieldset className="sm:col-span-2">
         <legend className="sr-only">Type</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-line/70 p-1 sm:grid-cols-4">
+        {/* One raised thumb slides to the chosen type (iOS segmented control). Gapless grid, so moving by
+            its own width (100%) lands exactly on the next cell: column = i % 2 on a phone, i on desktop. */}
+        <div className="relative grid grid-cols-2 rounded-xl bg-line/70 p-1 sm:grid-cols-4"
+          style={{ "--i": TXN_TYPES.indexOf(type), "--col": TXN_TYPES.indexOf(type) % 2, "--row": Math.floor(TXN_TYPES.indexOf(type) / 2) } as React.CSSProperties}>
+          <span aria-hidden className="absolute left-1 top-1 h-[calc(50%-4px)] w-[calc(50%-4px)] translate-x-[calc(var(--col)*100%)] translate-y-[calc(var(--row)*100%)] rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] sm:h-[calc(100%-8px)] sm:w-[calc(25%-2px)] sm:translate-x-[calc(var(--i)*100%)] sm:translate-y-0" />
           {TXN_TYPES.map((t) => (
-            <label key={t} className={`pressable flex h-9 cursor-pointer items-center justify-center rounded-lg text-[13px] font-medium capitalize has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
-              type === t ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+            <label key={t} className={`pressable relative flex h-9 cursor-pointer items-center justify-center rounded-lg text-[13px] font-medium capitalize transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
+              type === t ? "text-ink" : "text-muted hover:text-ink"}`}>
               <input type="radio" name="type" value={t} checked={type === t} onChange={() => set("type", t)} className="sr-only" />
               {t}
             </label>
@@ -188,12 +192,16 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
           Split with others
         </label>
       )}
-      {type === "expense" && v.split && (
-        <div className={`contents ${extra}`}>
-          <Field label="People (including me)"><input type="number" min={2} placeholder="3" {...bind("people")} /></Field>
-          <Field label="They owe me"><input inputMode="decimal" placeholder="40.00" {...bind("owed")} /></Field>
-          <Field label="Owed by" wide><input placeholder="Alex, Sam" {...bind("owedBy")} /></Field>
-        </div>
+      {/* Opens downward slowly (rows 0fr → 1fr) instead of popping in. Disabled while shut, so its fields aren't sent. */}
+      {type === "expense" && (
+        <fieldset disabled={!v.split} className={`grid transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] sm:col-span-2 ${
+          v.split ? "grid-rows-[1fr] opacity-100" : "-mt-3.5 grid-rows-[0fr] opacity-0"} ${extra}`}>
+          <div className="grid min-h-0 grid-cols-1 gap-x-4 gap-y-3.5 overflow-hidden sm:grid-cols-2">
+            <Field label="People (including me)"><input type="number" min={2} placeholder="3" {...bind("people")} /></Field>
+            <Field label="They owe me"><input inputMode="decimal" placeholder="40.00" {...bind("owed")} /></Field>
+            <Field label="Owed by" wide><input placeholder="Alex, Sam" {...bind("owedBy")} /></Field>
+          </div>
+        </fieldset>
       )}
 
       <button type="button" onClick={() => setMore(!more)} className="justify-self-start py-1 text-sm text-muted sm:hidden">
