@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { HideAmounts } from "./hide-amounts";
 import { SignOutButton } from "./sign-out-button";
 
-const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/trips", name: "Trips" }];
+const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/trips", name: "Trips" }, { href: "/chapters", name: "Chapters" }, { href: "/balances", name: "Balances" }];
 
 /** One bar on every signed-in page, so it never changes under you (Linear/Stripe style: quiet text tabs,
  *  the current page in ink with a 2px underline). */
@@ -14,7 +14,8 @@ export function TopNav() {
   return (
     <header className="mx-auto flex w-full max-w-[90rem] items-center gap-3 whitespace-nowrap px-4 pt-4 sm:gap-6 sm:px-6 lg:px-10">
       <span className="text-lg font-bold tracking-tight">Budget</span>
-      <nav className="flex self-stretch sm:gap-1">
+      {/* Six pages don't fit a phone: the tabs scroll sideways (the bar itself never changes). */}
+      <nav className="flex min-w-0 self-stretch overflow-x-auto [scrollbar-width:none] sm:gap-1">
         {PAGES.map((p) => {
           const here = p.href === "/" ? path === "/" : path.startsWith(p.href);
           return (

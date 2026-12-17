@@ -19,7 +19,7 @@ export function Calendar({ month, days, today }: { month: string; days: number[]
           const dark = share > 0.5;
           return (
             <div key={i} title={`${monthName(month, true)} ${i + 1}: ${formatCents(c)}`}
-              className={`flex aspect-square max-h-14 w-full min-w-0 flex-col items-center justify-center rounded-lg ${future ? "opacity-35" : ""} ${today === i + 1 ? "ring-2 ring-ink ring-offset-1 ring-offset-surface" : ""}`}
+              className={`relative flex aspect-square max-h-14 w-full min-w-0 flex-col items-center justify-center rounded-lg transition-transform duration-150 ease-out hover:z-10 hover:scale-125 hover:shadow-lg ${future ? "opacity-35" : ""} ${today === i + 1 ? "ring-2 ring-ink ring-offset-1 ring-offset-surface" : ""}`}
               style={{ background: c > 0 ? `color-mix(in srgb, var(--cat-food) ${share * 100}%, var(--surface))` : "color-mix(in srgb, var(--line) 55%, transparent)", color: dark ? "white" : undefined }}>
               <span className="font-semibold leading-none">{i + 1}</span>
               {c !== 0 && <span className={`amount mt-0.5 hidden leading-none tabular-nums sm:block ${dark ? "text-white/85" : "text-muted"}`}>{Math.round(c / 100)}</span>}

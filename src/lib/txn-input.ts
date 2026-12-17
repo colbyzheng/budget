@@ -21,6 +21,7 @@ export type TxnInput = {
   owedBy: string | null;
   splitPeople: number | null;
   tripId: string | null; // any type can be part of a trip
+  chapterId: string | null; // and of a chapter (an internship), at the same time
 };
 
 // Which type each optional field belongs to. A filled field outside its type is rejected.
@@ -91,6 +92,7 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
       owedBy: get("owedBy"),
       splitPeople,
       tripId: get("tripId"),
+      chapterId: get("chapterId"),
     },
   };
 }
@@ -111,6 +113,7 @@ export function toFields(t: TxnInput): Record<string, string> {
     split: t.owedCents == null ? null : "1", // ticks "Split with others" so the owed fields show
     people: t.splitPeople?.toString() ?? null,
     tripId: t.tripId,
+    chapterId: t.chapterId,
   };
   return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => !!e[1]));
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** A pop-up over the page, styled by `dialog.sheet` in globals.css (Dec 15, from the motion research):
  *  - phone: an iOS-style sheet that springs up from the bottom while the page shrinks behind it;
@@ -15,6 +15,18 @@ export function Modal({ open = true, width = "normal", instant, onClose, childre
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ y: number; t: number } | null>(null);
+  // Content changes (another transaction type, the split section) glide to the new height instead of jumping:
+  // measure the inner box and animate the outer one to it.
+  const inner = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ h?: number; glide: boolean }>({ glide: false });
+  useEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    // From 0 (the dialog was shut) it snaps, so opening isn't a grow animation on top of the slide-in.
+    const ro = new ResizeObserver(() => setSize((old) => ({ h: el.offsetHeight, glide: !!old.h && el.offsetHeight > 0 })));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     const d = ref.current; // the browser's own modal: focus trap + Escape for free
     if (open && !d?.open) d?.showModal();
@@ -48,7 +60,9 @@ export function Modal({ open = true, width = "normal", instant, onClose, childre
         onPointerMove={move} onPointerUp={release} onPointerCancel={release}>
         <span aria-hidden className="h-1.5 w-10 rounded-full bg-line" />
       </div>
-      <div className="max-h-[85dvh] overflow-y-auto p-6 pt-3 sm:max-h-[85vh] sm:pt-6">{children}</div>
+      <div className="max-h-[85dvh] overflow-y-auto transition-[height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] sm:max-h-[85vh]" style={{ height: size.h || undefined, transitionDuration: size.glide ? undefined : "0ms" }}>
+        <div ref={inner} className="p-6 pt-3 sm:pt-6">{children}</div>
+      </div>
     </dialog>
   );
 }

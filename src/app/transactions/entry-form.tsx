@@ -3,20 +3,22 @@ import { startTransition, useActionState, useId, useRef, useState, type FormEven
 import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
 import { rankParents, type OwedExpense } from "@/lib/parents";
 import { suggestCategory, type PastEntry } from "@/lib/suggest";
+import { categoryColor } from "@/lib/category-color";
 import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, updateTransaction, type ActionState } from "./actions";
 
 type Opt = { id: string; name: string };
-type Trip = Opt & { startDate: string; endDate: string };
-/** Trips whose dates include `date`. */
-const tripsOn = (trips: Trip[], date: string) => trips.filter((t) => t.startDate <= date && date <= t.endDate);
+type Group = Opt & { startDate: string; endDate: string | null };
+/** Trips or chapters running on `date` (a chapter with no end is still going). */
+const tripsOn = (groups: Group[], date: string) => groups.filter((t) => t.startDate <= date && (!t.endDate || date <= t.endDate));
 type Props = {
   accounts: Opt[];
   categories: Opt[];
   subcategories: (Opt & { categoryId: string })[];
   owed: OwedExpense[];
   history: PastEntry[];
-  trips: Trip[];
+  trips: Group[];
+  chapters: Group[];
   today: string;
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
   editing?: { id: string; fields: Record<string, string> };
@@ -50,12 +52,12 @@ function check(v: Record<string, string>): Record<string, string> {
   return e;
 }
 
-export function EntryForm({ accounts, categories, subcategories, owed, history, trips, today, editing, onDone }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, history, trips, chapters, today, editing, onDone }: Props) {
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({}); // shown after a Save/Add that didn't pass
   // During a trip, new entries start linked to it (you can clear it).
-  const blank = { type: "expense", date: today, tripId: tripsOn(trips, today)[0]?.id ?? "" };
+  const blank = { type: "expense", date: today, tripId: tripsOn(trips, today)[0]?.id ?? "", chapterId: tripsOn(chapters, today)[0]?.id ?? "" };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
   const [more, setMore] = useState(!!editing); // editing shows every field
@@ -76,6 +78,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       if (name === "categoryId") Object.assign(next, { subcategoryId: "", suggested: "" }); // your pick; no Boba under Transport
       // A new date outside the chosen trip moves it to the trip on that date, if any.
       if (name === "date" && !tripsOn(trips, value).some((t) => t.id === next.tripId)) next.tripId = tripsOn(trips, value)[0]?.id ?? "";
+      if (name === "date" && !tripsOn(chapters, value).some((t) => t.id === next.chapterId)) next.chapterId = tripsOn(chapters, value)[0]?.id ?? "";
       // Auto-suggest fills the category only while it's empty or still our own guess, never over your pick (Colby, Dec 4).
       if ((name === "description" || name === "type") && (!next.categoryId || next.suggested)) {
         const s = suggestCategory(next.type as TxnType, next.description ?? "", history);
@@ -102,6 +105,10 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
     "aria-describedby": errors[name] ? errId(name) : undefined,
   });
   const err = (name: string) => ({ error: errors[name], errorId: errId(name) });
+  const chips = (name: string) => ({
+    name, value: v[name] ?? "", onPick: (x: string) => set(name, x),
+    invalid: !!errors[name], describedBy: errors[name] ? errId(name) : undefined,
+  });
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); // we decide what clears, not the browser
@@ -125,14 +132,19 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
     p.id === editing?.fields.reimbursesId ? { ...p, reimbursedCents: p.reimbursedCents - ownCents } : p);
   const parents = rankParents(owedNow, parseCents(v.amount ?? "") ?? 0);
 
+  const coversDate = (g: Group) => tripsOn([g], v.date ?? "").length > 0;
+  // Groups on today's date first (with a dot), then the rest; you can pick any (a flight booked weeks early).
+  const groupChoices = (list: Group[]) => [...list].sort((a, b) => Number(coversDate(b)) - Number(coversDate(a)))
+    .map((g) => ({ id: g.id, name: g.name, dot: coversDate(g) ? "var(--back)" : undefined }));
+  const amountCents = parseCents(v.amount ?? "");
+
   return (
     // noValidate: our own messages under each field replace the browser's "Please fill out this field" bubble.
-    <form ref={form} noValidate onSubmit={onSubmit} className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
-      {/* First, since it decides which fields appear. Equal tabs, the chosen one raised (Stripe's tabs); 2×2 on a phone so "Reimbursement" fits. */}
+    <form ref={form} noValidate onSubmit={onSubmit} className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+      {/* One raised thumb slides to the chosen type (iOS segmented control). Gapless grid, so moving by
+          its own width (100%) lands exactly on the next cell: column = i % 2 on a phone, i on desktop. */}
       <fieldset className="sm:col-span-2">
         <legend className="sr-only">Type</legend>
-        {/* One raised thumb slides to the chosen type (iOS segmented control). Gapless grid, so moving by
-            its own width (100%) lands exactly on the next cell: column = i % 2 on a phone, i on desktop. */}
         <div className="relative grid grid-cols-2 rounded-xl bg-line/70 p-1 sm:grid-cols-4"
           style={{ "--i": TXN_TYPES.indexOf(type), "--col": TXN_TYPES.indexOf(type) % 2, "--row": Math.floor(TXN_TYPES.indexOf(type) / 2) } as React.CSSProperties}>
           <span aria-hidden className="absolute left-1 top-1 h-[calc(50%-4px)] w-[calc(50%-4px)] translate-x-[calc(var(--col)*100%)] translate-y-[calc(var(--row)*100%)] rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] sm:h-[calc(100%-8px)] sm:w-[calc(25%-2px)] sm:translate-x-[calc(var(--i)*100%)] sm:translate-y-0" />
@@ -147,39 +159,45 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         {TYPE_HINT[type] && <p className="mt-2 text-[13px] text-muted">{TYPE_HINT[type]}</p>}
       </fieldset>
 
-      <Field label="Date" className={extra} {...err("date")}><input type="date" {...bind("date")} /></Field>
-      {/* autoFocus: the panel opens with the cursor here, so a phone shows the number pad. */}
-      <Field label="Amount" {...err("amount")}><input inputMode="decimal" placeholder="12.50" autoFocus={!editing} {...bind("amount")} /></Field>
-      {/* Right after Amount, so the suggested category below fills in as you type. */}
-      <Field label="Description" wide>
-        <input placeholder="Boba Guys" list={listId} autoComplete="off" {...bind("description")} />
-        {/* Autocomplete from your past descriptions of this type. */}
+      {/* The amount is the point of the form, so it's the biggest thing on it (Cash App / Apple Pay). */}
+      <div className="flex flex-col items-center gap-1 sm:col-span-2">
+        <label className={`flex items-baseline justify-center rounded-2xl px-4 py-1 font-bold tracking-tight transition-colors focus-within:bg-line/40 ${errors.amount ? "text-[var(--danger)]" : amountCents ? "text-ink" : "text-muted/60"}`}>
+          <span className="text-3xl">$</span>
+          {/* autoFocus: the panel opens with the cursor here, so a phone shows the number pad. */}
+          <input inputMode="decimal" placeholder="0.00" autoFocus={!editing} aria-label="Amount" {...bind("amount")}
+            className="w-[6ch] bg-transparent text-center text-5xl tabular-nums outline-none placeholder:text-muted/40 [field-sizing:content] min-w-[4ch]" />
+        </label>
+        {errors.amount && <p id={errId("amount")} className="text-[13px] text-[var(--danger)]">{errors.amount}</p>}
+        {/* Right after Amount, so the suggested category below fills in as you type. */}
+        <input placeholder={type === "income" ? "From where?" : "What was it?"} aria-label="Description" list={listId} autoComplete="off" {...bind("description")}
+          className="h-10 w-full max-w-sm rounded-full bg-transparent px-4 text-center text-base outline-none placeholder:text-muted hover:bg-line/30 focus:bg-line/40" />
         <datalist id={listId}>
           {history.filter((h) => h.type === type).map((h) => <option key={h.description} value={h.description} />)}
         </datalist>
-      </Field>
-
-
-      <Field label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
-        <Select {...bind("accountId")} placeholder="Choose account" options={accounts} />
-      </Field>
-      {type === "transfer" && (
-        <Field label="To" {...err("toAccountId")}><Select {...bind("toAccountId")} placeholder="Choose account" options={accounts} /></Field>
-      )}
+        <input type="date" aria-label="Date" {...bind("date")}
+          className={`mt-1 h-8 rounded-full bg-line/50 px-3 text-sm text-muted outline-none focus:bg-line ${extra}`} />
+        {errors.date && <p id={errId("date")} className="text-[13px] text-[var(--danger)]">{errors.date}</p>}
+      </div>
 
       {type !== "transfer" && (
-        <Field label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`} {...err("categoryId")}>
-          <Select {...bind("categoryId")} placeholder="None" options={categories} />
+        <Field wide label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`} {...err("categoryId")}>
+          <Chips {...chips("categoryId")} options={categories.map((c) => ({ ...c, dot: categoryColor(c.name) }))} />
         </Field>
       )}
       {type !== "transfer" && subs.length > 0 && (
-        <Field label="Subcategory (optional)" className={extra}><Select {...bind("subcategoryId")} placeholder="None" options={subs} /></Field>
+        <Field wide label="Subcategory (optional)" className={extra}><Chips {...chips("subcategoryId")} options={subs} optional /></Field>
+      )}
+
+      <Field wide label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
+        <Chips {...chips("accountId")} options={accounts} />
+      </Field>
+      {type === "transfer" && (
+        <Field wide label="To" {...err("toAccountId")}><Chips {...chips("toAccountId")} options={accounts.filter((a) => a.id !== v.accountId)} /></Field>
       )}
 
       {type === "income" && (
-        <Field label="Source (optional)" className={extra}>
-          <Select {...bind("incomeSource")} placeholder="None"
-            options={INCOME_SOURCES.map((s) => ({ id: s, name: s.replace("_", " ") }))} />
+        <Field wide label="Source (optional)" className={extra}>
+          <Chips {...chips("incomeSource")} optional options={INCOME_SOURCES.map((s) => ({ id: s, name: s.replace("_", " ") }))} />
         </Field>
       )}
 
@@ -193,48 +211,78 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         </Field>
       )}
 
-      {/* Only when a trip covers this date (or it's already linked), so it isn't noise the rest of the year. */}
-      {(v.tripId || tripsOn(trips, v.date ?? "").length > 0) && (
-        <Field label="Trip (optional)"><Select {...bind("tripId")} placeholder="Not on a trip"
-          options={trips.filter((t) => t.id === v.tripId || tripsOn([t], v.date ?? "").length)} /></Field>
+      {/* Trips and chapters: always offered when you have any; the ones running on this date come first. */}
+      {trips.length > 0 && (
+        <Field label="Trip (optional)" className={extra}><Chips {...chips("tripId")} optional options={groupChoices(trips)} /></Field>
+      )}
+      {chapters.length > 0 && (
+        <Field label="Chapter (optional)" className={extra}><Chips {...chips("chapterId")} optional options={groupChoices(chapters)} /></Field>
       )}
 
+      {/* The switch and the fields it opens are one block, so a closed section leaves no gap. The fields open
+          downward slowly (rows 0fr → 1fr). Disabled while shut, so they aren't sent. */}
       {type === "expense" && (
-        <label className={`flex items-center gap-2 text-sm sm:col-span-2 ${extra}`}>
-          <input type="checkbox" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")} className="size-4 accent-[var(--ink)]" />
-          Split with others
-        </label>
-      )}
-      {/* Opens downward slowly (rows 0fr → 1fr) instead of popping in. Disabled while shut, so its fields aren't sent. */}
-      {type === "expense" && (
-        <fieldset disabled={!v.split} className={`grid transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] sm:col-span-2 ${
-          v.split ? "grid-rows-[1fr] opacity-100" : "-mt-3.5 grid-rows-[0fr] opacity-0"} ${extra}`}>
-          <div className="grid min-h-0 grid-cols-1 gap-x-4 gap-y-3.5 overflow-hidden sm:grid-cols-2">
-            <Field label="People (including me)"><input type="number" min={2} placeholder="3" {...bind("people")} /></Field>
-            <Field label="They owe me"><input inputMode="decimal" placeholder="40.00" {...bind("owed")} /></Field>
-            <Field label="Owed by" wide><input placeholder="Alex, Sam" {...bind("owedBy")} /></Field>
+        <div className={`sm:col-span-2 ${extra}`}>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-line/40 px-4 py-3 text-sm font-medium">
+            Split with others
+            {/* A switch, not a checkbox: it turns a section on (iOS). */}
+            <input type="checkbox" role="switch" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")}
+              className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition-colors before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-[var(--back)] checked:before:translate-x-4" />
+          </label>
+          <div className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${v.split ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+            <div className="min-h-0 overflow-hidden">
+              <fieldset disabled={!v.split} className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3.5 pt-4 sm:grid-cols-2">
+                <Field label="People (including me)"><input type="number" min={2} placeholder="3" {...bind("people")} /></Field>
+                <Field label="They owe me"><input inputMode="decimal" placeholder="40.00" {...bind("owed")} /></Field>
+                <Field label="Owed by" wide><input placeholder="Alex, Sam" {...bind("owedBy")} /></Field>
+              </fieldset>
+            </div>
           </div>
-        </fieldset>
+        </div>
       )}
 
-      <button type="button" onClick={() => setMore(!more)} className="justify-self-start py-1 text-sm text-muted sm:hidden">
-        {more ? "Fewer options ▴" : "More options ▾"}
+      <button type="button" onClick={() => setMore(!more)} className="justify-self-center rounded-full px-3 py-1 text-sm text-muted hover:bg-line/50 sm:hidden">
+        {more ? "Fewer options" : "Date, trip, split…"}
       </button>
 
-      <div className="mt-1 flex items-center gap-2 sm:col-span-2">
+      <div className="flex items-center gap-2 sm:col-span-2">
         <button type="submit" disabled={pending}
-          className="h-11 flex-1 rounded-xl bg-ink px-5 font-semibold text-canvas disabled:opacity-50 sm:flex-none">
-          {pending ? "Saving…" : editing ? "Save" : "Add"}
+          className="h-12 flex-1 rounded-2xl bg-ink px-5 text-base font-semibold text-canvas disabled:opacity-50">
+          {pending ? "Saving…" : editing ? "Save" : amountCents ? `Add ${formatCents(amountCents)}` : "Add"}
         </button>
-        <button type="button" onClick={editing ? onDone : () => { setV({ ...blank, type }); setErrors({}); }}
-          className="h-11 rounded-xl px-4 font-medium text-muted hover:bg-line/60 hover:text-ink">
+        <button type="button" onClick={editing ? onDone : () => { setV(blank); setErrors({}); }}
+          className="h-12 rounded-2xl px-4 font-medium text-muted hover:bg-line/60 hover:text-ink">
           {editing ? "Cancel" : "Clear"}
         </button>
-        {state && (
-          <p role="status" className={`text-sm ${state.ok ? "text-back" : "text-[var(--danger)]"}`}>{state.message}</p>
-        )}
       </div>
+      {state && (
+        <p role="status" className={`-mt-2 text-center text-sm sm:col-span-2 ${state.ok ? "text-back" : "text-[var(--danger)]"}`}>{state.message}</p>
+      )}
     </form>
+  );
+}
+
+type ChipOpt = Opt & { dot?: string };
+/** One-tap choices instead of a dropdown (when the list is short enough to see at once). Real radio buttons,
+ *  so the form sends them and arrow keys move between them. `optional` adds a "None" chip. */
+function Chips({ name, value, onPick, options, optional, invalid, describedBy }: {
+  name: string; value: string; onPick: (v: string) => void; options: ChipOpt[]; optional?: boolean; invalid?: boolean; describedBy?: string;
+}) {
+  const all: ChipOpt[] = optional ? [{ id: "", name: "None" }, ...options] : options;
+  return (
+    <div role="radiogroup" aria-invalid={invalid || undefined} aria-describedby={describedBy} className="flex flex-wrap gap-1.5">
+      {all.map((o) => {
+        const on = value === o.id;
+        return (
+          <label key={o.id || "none"} className={`pressable flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-[background-color,box-shadow,color] duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${
+            on ? "bg-ink text-canvas" : invalid ? "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--danger)]" : "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)] hover:shadow-[inset_0_0_0_1px_var(--muted)]"}`}>
+            <input type="radio" name={name} value={o.id} checked={on} onChange={() => onPick(o.id)} className="sr-only" />
+            {o.dot && <span aria-hidden className={`size-2.5 rounded-full ${on ? "ring-2 ring-canvas/70" : ""}`} style={{ background: o.dot }} />}
+            {o.name}
+          </label>
+        );
+      })}
+    </div>
   );
 }
 

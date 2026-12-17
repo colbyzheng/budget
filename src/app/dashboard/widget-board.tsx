@@ -46,7 +46,7 @@ export function WidgetBoard({ layout: saved, widgets }: { layout: Layout; widget
           {layout.map((w) => <div key={w.id} className={`min-w-0 [&>*]:h-full ${SPAN[w.size]}`}>{widgets[w.id]}</div>)}
         </div>
         <div className="mt-8 flex justify-center">
-          <button type="button" onClick={() => setEditing(true)} className={`${bar} flex items-center gap-2 text-muted hover:bg-surface hover:text-ink`}>
+          <button type="button" onClick={() => setEditing(true)} className={`${bar} flex items-center gap-2 bg-surface/85 text-muted shadow-sm backdrop-blur hover:bg-surface hover:text-ink`}>
             <Icon size={16} d="M3 5h8M15 5h2M3 15h2M9 15h8M13 3v4M7 13v4" /> Customize home
           </button>
         </div>

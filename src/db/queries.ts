@@ -10,6 +10,7 @@ import type { SpendingSum } from "@/lib/spending";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 import { monthRange, type Filters } from "@/lib/filters";
+import { linkColumn, type GroupKind } from "./trips";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
@@ -18,7 +19,7 @@ import { monthRange, type Filters } from "@/lib/filters";
 export const getEntryOptions = cache(async (userId: string) => {
   const reimb = alias(transaction, "reimb"); // the same table, joined to itself
   const lowerDesc = sql`lower(${transaction.description})`;
-  const [accounts, categories, subcategories, owed, history, trips] = await Promise.all([
+  const [accounts, categories, subcategories, owed, history, groups] = await Promise.all([
     db.select({ id: moneyAccount.id, name: moneyAccount.name })
       .from(moneyAccount)
       .where(and(eq(moneyAccount.userId, userId), isNull(moneyAccount.archivedAt)))
@@ -55,12 +56,13 @@ export const getEntryOptions = cache(async (userId: string) => {
       .from(transaction)
       .where(and(eq(transaction.userId, userId), isNotNull(transaction.categoryId), sql`${transaction.description} <> ''`))
       .orderBy(transaction.type, lowerDesc, desc(transaction.date), desc(transaction.createdAt)),
-    db.select({ id: trip.id, name: trip.name, startDate: trip.startDate, endDate: trip.endDate })
+    db.select({ id: trip.id, kind: trip.kind, name: trip.name, startDate: trip.startDate, endDate: trip.endDate })
       .from(trip)
       .where(eq(trip.userId, userId))
       .orderBy(desc(trip.startDate)),
   ]);
-  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[], trips };
+  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[],
+    trips: groups.filter((g) => g.kind === "trip"), chapters: groups.filter((g) => g.kind === "chapter") };
 });
 
 /** Turns table filters into SQL conditions (all must match). */
@@ -77,6 +79,7 @@ function filterWhere(userId: string, f: Filters) {
     when(f.type, () => eq(transaction.type, f.type!)),
     // Escape % and _ so they match literally, not as wildcards.
     when(f.tripId, () => eq(transaction.tripId, f.tripId!)),
+    when(f.chapterId, () => eq(transaction.chapterId, f.chapterId!)),
     when(f.q, () => ilike(transaction.description, `%${f.q!.replace(/[\\%_]/g, "\\$&")}%`)),
   );
 }
@@ -101,6 +104,7 @@ export async function listTransactions(userId: string, filters: Filters = {}, li
       owedBy: transaction.owedBy,
       splitPeople: transaction.splitPeople,
       tripId: transaction.tripId,
+      chapterId: transaction.chapterId,
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,
@@ -139,7 +143,9 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
     checks.push(countOwned(subcategory, userId, [t.subcategoryId], eq(subcategory.categoryId, t.categoryId ?? "")).then(one));
   if (t.reimbursesId) // parent must be this user's expense that someone owes on
     checks.push(countOwned(transaction, userId, [t.reimbursesId], and(eq(transaction.type, "expense"), isNotNull(transaction.owedCents))).then(one));
-  if (t.tripId) checks.push(countOwned(trip, userId, [t.tripId]).then(one));
+  // Each link must point at this user's group of the right kind.
+  if (t.tripId) checks.push(countOwned(trip, userId, [t.tripId], eq(trip.kind, "trip")).then(one));
+  if (t.chapterId) checks.push(countOwned(trip, userId, [t.chapterId], eq(trip.kind, "chapter")).then(one));
   return (await Promise.all(checks)).every(Boolean);
 }
 
@@ -229,7 +235,7 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
 
 /** Expenses and reimbursements from `from` up to (not including) `to`, summed per day, category, account and type.
  *  One trip feeds every dashboard view. Only those two types: transfers and income never count as spending. */
-export async function spendingSums(userId: string, from: string, to: string, tripId?: string): Promise<SpendingSum[]> {
+export async function spendingSums(userId: string, from: string, to: string, group?: { kind: GroupKind; id: string }): Promise<SpendingSum[]> {
   const rows = await db
     .select({
       date: transaction.date,
@@ -248,8 +254,28 @@ export async function spendingSums(userId: string, from: string, to: string, tri
       inArray(transaction.type, ["expense", "reimbursement"]),
       gte(transaction.date, from),
       lt(transaction.date, to),
-      tripId ? eq(transaction.tripId, tripId) : undefined,
+      group ? eq(linkColumn(group.kind), group.id) : undefined,
     ))
     .groupBy(transaction.date, category.id, category.name, moneyAccount.id, moneyAccount.name, transaction.type);
   return rows as SpendingSum[]; // the where clause guarantees only these two types
 }
+
+/** The account cleanup queue (Colby, Dec 17): rows the sheet only called "Credit", plus imported "Debit" rows
+ *  (on BofA Checking) that might really be Venmo. A checking row leaves the queue once it's been saved again,
+ *  even to the same account, since that bumps updated_at past created_at. */
+export async function reviewQueue(userId: string) {
+  return db.select({
+      id: transaction.id, date: transaction.date, description: transaction.description, type: transaction.type,
+      amountCents: transaction.amountCents, category: category.name, accountId: transaction.accountId, kind: moneyAccount.kind,
+    })
+    .from(transaction)
+    .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
+    .leftJoin(category, eq(category.id, transaction.categoryId))
+    .where(and(eq(transaction.userId, userId), or(
+      eq(moneyAccount.kind, "legacy"),
+      and(eq(moneyAccount.kind, "checking"), eq(transaction.source, "import"), inArray(transaction.type, ["expense", "reimbursement"]),
+        sql`${transaction.updatedAt} = ${transaction.createdAt}`),
+    )))
+    .orderBy(transaction.date, transaction.createdAt);
+}
+export type ReviewRow = Awaited<ReturnType<typeof reviewQueue>>[number];

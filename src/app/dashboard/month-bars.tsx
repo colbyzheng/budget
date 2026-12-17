@@ -8,11 +8,11 @@ import { Modal } from "../modal";
 import { Icon } from "../ui-icon";
 import { card, cardTitle, monthName } from "./ui";
 
-type Props = { month: string; accountId?: string; months: { month: string; total: number; categories: Spending[] }[] };
+type Props = { month: string; accountId?: string; base?: string; title?: string; months: { month: string; total: number; categories: Spending[] }[] };
 
 /** Every month with spending, side by side and stacked in category colours (Colby picked side-scrolling, Dec 15).
  *  Opens scrolled to the chosen month; pick a bar to open that month. */
-export function MonthBars({ month, accountId, months }: Props) {
+export function MonthBars({ month, accountId, base = "/", title = "Month by month", months }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLAnchorElement>(null);
   // Centre the chosen month sideways only (scrollIntoView would also jump the page down to this card).
@@ -26,7 +26,7 @@ export function MonthBars({ month, accountId, months }: Props) {
   return (
     <section className={card}>
       <div className="flex items-center justify-between">
-        <h2 className={cardTitle}>Month by month</h2>
+        <h2 className={cardTitle}>{title}</h2>
         <button type="button" aria-label="Full view" onClick={() => setFull(true)}
           className="-my-2 flex size-9 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
           <Icon size={16} d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />
@@ -34,7 +34,7 @@ export function MonthBars({ month, accountId, months }: Props) {
       </div>
       <Modal width="wide" open={full} onClose={() => setFull(false)}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Month by month</h2>
+          <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" aria-label="Close" onClick={() => setFull(false)}
             className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
             <Icon size={18} d="M5 5l10 10M15 5L5 15" />
@@ -52,7 +52,7 @@ export function MonthBars({ month, accountId, months }: Props) {
               .sort((a, b) => categoryRank(a.name) - categoryRank(b.name));
             const height = parts.reduce((t, c) => t + c.spentCents, 0);
             return (
-              <Link key={m.month} ref={here ? current : undefined} href={`/?month=${m.month}${accountId ? `&account=${accountId}` : ""}`}
+              <Link key={m.month} ref={here ? current : undefined} href={`${base}?month=${m.month}${accountId ? `&account=${accountId}` : ""}`}
                 aria-current={here ? "page" : undefined}
                 className="pressable group flex h-full w-11 shrink-0 flex-col items-center justify-end gap-2 rounded-lg">
                 <span className={`amount text-xs tabular-nums ${here ? "font-semibold text-ink" : "text-muted"}`}>

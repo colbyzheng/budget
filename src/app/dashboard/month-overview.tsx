@@ -4,7 +4,7 @@ import { useState } from "react";
 import { categoryColor, categoryInk } from "@/lib/category-color";
 import { formatCents } from "@/lib/money";
 import type { Spending } from "@/lib/spending";
-import { monthName, ordinal, splitCents } from "./ui";
+import { card, monthName, ordinal, splitCents } from "./ui";
 
 type Props = {
   month: string;
@@ -42,7 +42,8 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
   const diff = mark == null ? null : total - mark;
 
   return (
-    <section>
+    // A card like every other widget, so the backdrop picture never sits behind the numbers as you scroll.
+    <section className={card}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           {/* Apple Card style: a quiet label above the number, one plain sentence below it. */}
@@ -118,9 +119,9 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
           const positive = amount(c) > 0;
           return (
             <li key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}>
-              <Link href={`/transactions?month=${month}&category=${c.id}${accountId ? `&account=${accountId}` : ""}`}
+              <Link href={`/categories/${c.id}?month=${month}${accountId ? `&account=${accountId}` : ""}`}
                 onFocus={() => setFocus(c.id)} onBlur={() => setFocus(null)}
-                className={`pressable -mx-3 block rounded-xl px-3 py-3 transition-colors hover:bg-surface ${focus === c.id ? "bg-surface" : ""}`}>
+                className={`group pressable -mx-3 block rounded-xl px-3 py-3 transition-colors hover:bg-surface ${focus === c.id ? "bg-surface" : ""}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-center gap-2.5 font-medium">
                     <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
@@ -132,7 +133,7 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
                 </div>
                 {positive && (
                   <div className="mt-2 flex items-center gap-3">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/70">
+                    <div className={`flex-1 overflow-hidden rounded-full bg-line/70 transition-[height] duration-200 ease-out ${focus === c.id ? "h-3" : "h-1.5"}`}>
                       <div className="h-full rounded-full transition-[width] duration-300 ease-out"
                         style={{
                           width: `${(amount(c) / longest) * 100}%`,

@@ -78,20 +78,25 @@ export const tag = pgTable(
   (t) => [uniqueIndex("tag_user_name").on(t.userId, sql`lower(${t.name})`)],
 ).enableRLS();
 
-// A trip groups transactions (Colby, Dec 16): name + dates; transactions in those dates are offered to link.
+export const groupKind = pgEnum("group_kind", ["trip", "chapter"]);
+
+// Groups of transactions (Colby, Dec 16–17). A trip has dates; a chapter is a stretch of life, like an internship,
+// and may still be open (no end date). A transaction can be in one trip AND one chapter (work trip during an internship).
 export const trip = pgTable(
   "trip",
   {
     id: id(),
     userId: userId(),
+    kind: groupKind("kind").notNull().default("trip"),
     name: text("name").notNull(),
     startDate: date("start_date", { mode: "string" }).notNull(),
-    endDate: date("end_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }), // empty = still going (chapters only)
     ...timestamps,
   },
   (t) => [
     index("trip_user_start").on(t.userId, t.startDate),
-    check("trip_dates_in_order", sql`${t.endDate} >= ${t.startDate}`),
+    check("trip_dates_in_order", sql`${t.endDate} is null or ${t.endDate} >= ${t.startDate}`),
+    check("trip_has_end", sql`${t.kind} = 'chapter' or ${t.endDate} is not null`),
   ],
 ).enableRLS();
 
@@ -124,6 +129,7 @@ export const transaction = pgTable(
     splitPeople: integer("split_people"),
     // Deleting a trip keeps its transactions, unlinked.
     tripId: text("trip_id").references(() => trip.id, { onDelete: "set null" }),
+    chapterId: text("chapter_id").references(() => trip.id, { onDelete: "set null" }),
     source: txnSource("source").notNull().default("manual"),
     externalId: text("external_id"),
     ...timestamps,

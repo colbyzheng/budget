@@ -29,6 +29,13 @@
       "when": 1797405677856,
       "tag": "0003_mushy_kid_colt",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797499327564,
+      "tag": "0004_regular_shatterstar",
+      "breakpoints": true
     }
   ]
 }

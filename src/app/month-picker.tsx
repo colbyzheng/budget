@@ -12,15 +12,16 @@ type Props = {
   last: string; // this month; nothing after it
   totals: Record<string, number>; // spent per month, for the year grid
   accountId?: string;
+  base?: string; // the page it's on: "/" or a category page
 };
 const name = (m: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
 
 /** ‹ November 2026 › (Colby, Dec 16, replacing the dropdown). Arrows, ←/→ keys, or a sideways swipe step a month;
  *  the title opens a year of months with each one's total (Apple Calendar's year view). Kept in ?month= for bookmarks. */
-export function MonthPicker({ month, first, last, totals, accountId }: Props) {
+export function MonthPicker({ month, first, last, totals, accountId, base = "/" }: Props) {
   const router = useRouter();
-  const href = (m: string) => `/?month=${m}${accountId ? `&account=${accountId}` : ""}`;
+  const href = (m: string) => `${base}?month=${m}${accountId ? `&account=${accountId}` : ""}`;
   const prev = month > first ? addMonths(month, -1) : null;
   const next = month < last ? addMonths(month, 1) : null;
   const [year, setYear] = useState(Number(month.slice(0, 4))); // the grid's year; resets with the month (keyed)

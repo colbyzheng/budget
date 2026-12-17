@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { getEntryOptions, listTransactions } from "@/db/queries";
+import Link from "next/link";
+import { getEntryOptions, listTransactions, reviewQueue } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
 import { parseFilters } from "@/lib/filters";
 import { requireUserId } from "@/lib/session";
@@ -12,10 +13,16 @@ export const metadata = { title: "Transactions · Budget" };
 async function Content({ searchParams }: { searchParams: PageProps<"/transactions">["searchParams"] }) {
   const userId = await requireUserId();
   const filters = parseFilters(await searchParams);
-  const [options, rows] = await Promise.all([getEntryOptions(userId), listTransactions(userId, filters)]);
+  const [options, rows, toReview] = await Promise.all([getEntryOptions(userId), listTransactions(userId, filters), reviewQueue(userId)]);
   const today = todayLocal();
   return (
     <>
+      {toReview.length > 0 && (
+        <Link href="/review" className="pressable mb-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-sm hover:border-muted/50">
+          <span><span className="font-semibold">{toReview.length} transactions</span> <span className="text-muted">only say &ldquo;Credit&rdquo; or &ldquo;Debit&rdquo;. Sort them into real accounts.</span></span>
+          <span className="shrink-0 font-medium">Review ›</span>
+        </Link>
+      )}
       <FilterBar filters={filters} today={today} {...options} />
       {/* key: a new filter remounts the table, which clears any ticked rows (Colby, Dec 4) */}
       <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} today={today} />

@@ -8,6 +8,7 @@ export type Filters = {
   subcategoryId?: string;
   type?: TxnType;
   tripId?: string;
+  chapterId?: string;
   q?: string; // text in the description
 };
 
@@ -27,6 +28,7 @@ export function parseFilters(params: Params): Filters {
     subcategoryId: get("category") ? get("subcategory") : undefined,
     type: TXN_TYPES.includes(type as TxnType) ? (type as TxnType) : undefined,
     tripId: get("trip"),
+    chapterId: get("chapter"),
     q: get("q")?.slice(0, 100),
   };
 }

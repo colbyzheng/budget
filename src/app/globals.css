@@ -42,6 +42,21 @@
   }
 }
 
+/* Tell the browser which scheme is on, so its own controls (date picker icon, scrollbars, checkboxes)
+   are drawn light-on-dark in dark mode instead of black on navy. */
+:root { color-scheme: light dark; }
+
+/* Dropdowns: our own chevron with room to breathe, instead of the browser arrow jammed against the edge.
+   Unlayered on purpose, so the right padding beats a px-* utility. Grey works on both backgrounds. */
+select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a93a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  padding-right: 2.25rem;
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -158,11 +173,10 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
   .menu-popover.for-month { position-anchor: --month; }
 }
 
-/* The backdrop shows the scene that matches the colour scheme. */
-.backdrop-neon { display: none; }
+/* The backdrop photo: the painting sits low and soft; the neon street is dimmed so cards stay the brightest thing. */
+.backdrop-photo { object-position: 50% 100%; opacity: 0.55; filter: saturate(0.8); }
 @media (prefers-color-scheme: dark) {
-  .backdrop-ink { display: none; }
-  .backdrop-neon { display: block; }
+  .backdrop-photo { object-position: 60% 70%; opacity: 0.45; filter: saturate(1.1) brightness(0.75); }
 }
 
 /* Scroll to reveal: rows fade up as they scroll into view (Apple's product pages; CSS scroll-driven, no JS). */

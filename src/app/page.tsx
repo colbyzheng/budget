@@ -1,23 +1,21 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { spendingSums } from "@/db/queries";
 import { getSettings } from "@/db/settings";
-import { listTrips } from "@/db/trips";
+import { listGroups } from "@/db/trips";
 import { todayLocal } from "@/lib/dates";
 import { monthRange } from "@/lib/filters";
 import { requireUserId } from "@/lib/session";
-import { formatCents } from "@/lib/money";
 import { addMonths, averageDays, cumulativeByDay, dailySpent, daysIn, inMonth, spendingBy, totalSpent, weekdayAverages } from "@/lib/spending";
 import { DEFAULT_LAYOUT, parseLayout } from "@/lib/widgets";
-import { tripDates } from "./trips/ui";
 import { AccountChips } from "./dashboard/account-chips";
 import { Calendar } from "./dashboard/calendar";
 import { Donut } from "./dashboard/donut";
 import { MonthBars } from "./dashboard/month-bars";
 import { MonthOverview } from "./dashboard/month-overview";
 import { PaceChart, type Comparison } from "./dashboard/pace-chart";
-import { card, cardTitle, monthName } from "./dashboard/ui";
+import { monthName } from "./dashboard/ui";
 import { Weekday } from "./dashboard/weekday";
+import { TripsWidget } from "./dashboard/trips-widget";
 import { WidgetBoard } from "./dashboard/widget-board";
 import { MonthPicker } from "./month-picker";
 
@@ -38,7 +36,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const [all, settings, trips] = await Promise.all([
     spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonthNow)[1]),
     getSettings(userId),
-    listTrips(userId),
+    listGroups(userId, "trip"),
   ]);
   const accounts = spendingBy(inMonth(all, month), "account");
   const accountId = one(params.account);
@@ -77,22 +75,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         return { month: m, total: totalSpent(s), categories: spendingBy(s, "category") };
       })} />
     ),
-    trips: (
-      <section className={card}>
-        <div className="flex items-baseline justify-between"><h2 className={cardTitle}>Trips</h2>
-          <Link href="/trips" className="text-sm text-muted hover:text-ink">All trips</Link></div>
-        {trips.length === 0 ? <p className="mt-3 text-sm text-muted">Group a trip&apos;s spending in one place. <Link href="/trips" className="font-medium text-ink underline underline-offset-2">Add a trip</Link></p> : (
-          <ul className="mt-3 space-y-1">
-            {trips.slice(0, 4).map((t) => (
-              <li key={t.id}><Link href={`/trips/${t.id}`} className="pressable -mx-2 flex items-baseline justify-between gap-3 rounded-lg px-2 py-2 hover:bg-line/50">
-                <span><span className="font-medium">{t.name}</span><span className="block text-xs text-muted">{tripDates(t.startDate, t.endDate)}</span></span>
-                <span className="amount font-medium tabular-nums">{formatCents(t.spentCents)}</span>
-              </Link></li>
-            ))}
-          </ul>
-        )}
-      </section>
-    ),
+    trips: <TripsWidget trips={trips} today={today} />,
   };
 
   return (
