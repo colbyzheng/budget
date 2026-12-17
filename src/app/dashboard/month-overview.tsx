@@ -80,13 +80,15 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
 
       {/* The strip: this month's spending in category colours, on a track as long as last month's total. */}
       <div className="relative mt-8">
-        <div className="flex h-8 w-full overflow-hidden rounded-[10px] bg-line/70" role="img"
+        {/* Not overflow-hidden, so the segment you point at can grow out of the strip; the ends are rounded instead. */}
+        <div className="flex h-8 w-full rounded-[10px] bg-line/70" role="img"
           aria-label={shown.map((c) => `${c.name} ${formatCents(amount(c))}`).join(", ")}>
           {shown.map((c) => {
             const share = amount(c) / scale;
             return (
               <div key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}
-                className="flex h-full min-w-0 items-center overflow-hidden border-r-2 border-canvas px-2 transition-opacity duration-150 last:border-r-0"
+                className={`relative flex h-full min-w-0 items-center overflow-hidden border-r-2 border-surface px-2 transition-[opacity,transform,box-shadow] duration-200 ease-out first:rounded-l-[10px] last:rounded-r-[10px] last:border-r-0 ${
+                  focus === c.id ? "z-10 scale-x-[1.04] scale-y-[1.35] rounded-md shadow-lg" : ""}`}
                 style={{
                   width: `${share * 100}%`,
                   opacity: focus && focus !== c.id ? 0.25 : 1,

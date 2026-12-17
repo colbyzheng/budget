@@ -66,7 +66,11 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         last={{ month: lastMonth, total: lastDays.at(-1) ?? 0, byToday: day ? lastDays[Math.min(day, lastDays.length) - 1] : null }} />
     ),
     pace: <PaceChart key={`${month}-${picked}`} month={month} days={cumulativeByDay(sums, month)} today={day} comparisons={comparisons} />,
-    calendar: <Calendar month={month} days={dailySpent(sums, month)} today={day} />,
+    calendar: (
+      <Calendar month={month} today={day} days={dailySpent(sums, month).map((cents, i) => ({
+        cents, categories: spendingBy(sums.filter((s) => s.date === `${month}-${String(i + 1).padStart(2, "0")}`), "category"),
+      }))} />
+    ),
     donut: <Donut categories={categories} />,
     weekday: <Weekday averages={weekdayAverages(sums, `${addMonths(month, -2)}-01`, monthEnd)} />,
     months: (
