@@ -1,34 +1,34 @@
 import "server-only";
 import { and, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from ".";
-import { moneyAccount, transaction, trip } from "./schema";
+import { moneyAccount, transaction, txnGroup } from "./schema";
 
-// Trips and chapters live in one table (kind). A transaction links to each through its own column.
-export type GroupKind = "trip" | "chapter";
-export const linkColumn = (kind: GroupKind) => (kind === "trip" ? transaction.tripId : transaction.chapterId);
+// Events and chapters live in one table (kind). A transaction links to each through its own column.
+export type GroupKind = "event" | "chapter";
+export const linkColumn = (kind: GroupKind) => (kind === "event" ? transaction.eventId : transaction.chapterId);
 
 /** What a transaction adds to a group's cost: expenses add, money back takes off (same rule as the dashboard). */
 const spent = sql<number>`coalesce(sum(case ${transaction.type} when 'expense' then ${transaction.amountCents}
   when 'reimbursement' then -${transaction.amountCents} else 0 end), 0)::int`;
 const earned = sql<number>`coalesce(sum(case ${transaction.type} when 'income' then ${transaction.amountCents} else 0 end), 0)::int`;
 
-/** Every trip (or chapter), newest first, with what it cost, what came in, and how many transactions are linked. */
+/** Every event (or chapter), newest first, with what it cost, what came in, and how many transactions are linked. */
 export async function listGroups(userId: string, kind: GroupKind) {
   return db.select({
-      id: trip.id, kind: trip.kind, name: trip.name, startDate: trip.startDate, endDate: trip.endDate,
+      id: txnGroup.id, kind: txnGroup.kind, name: txnGroup.name, startDate: txnGroup.startDate, endDate: txnGroup.endDate,
       spentCents: spent, earnedCents: earned, count: sql<number>`count(${transaction.id})::int`,
     })
-    .from(trip)
-    .leftJoin(transaction, eq(linkColumn(kind), trip.id))
-    .where(and(eq(trip.userId, userId), eq(trip.kind, kind)))
-    .groupBy(trip.id)
-    .orderBy(desc(trip.startDate));
+    .from(txnGroup)
+    .leftJoin(transaction, eq(linkColumn(kind), txnGroup.id))
+    .where(and(eq(txnGroup.userId, userId), eq(txnGroup.kind, kind)))
+    .groupBy(txnGroup.id)
+    .orderBy(desc(txnGroup.startDate));
 }
 export type GroupSummary = Awaited<ReturnType<typeof listGroups>>[number];
 
 export async function getGroup(userId: string, id: string, kind?: GroupKind) {
-  const [row] = await db.select().from(trip)
-    .where(and(eq(trip.userId, userId), eq(trip.id, id), kind ? eq(trip.kind, kind) : undefined));
+  const [row] = await db.select().from(txnGroup)
+    .where(and(eq(txnGroup.userId, userId), eq(txnGroup.id, id), kind ? eq(txnGroup.kind, kind) : undefined));
   return row ?? null;
 }
 
@@ -58,17 +58,17 @@ export async function searchUnlinked(userId: string, kind: GroupKind, q: string)
 }
 
 export async function insertGroup(userId: string, g: { kind: GroupKind; name: string; startDate: string; endDate: string | null }) {
-  const [row] = await db.insert(trip).values({ ...g, userId }).returning({ id: trip.id });
+  const [row] = await db.insert(txnGroup).values({ ...g, userId }).returning({ id: txnGroup.id });
   return row.id;
 }
 
 /** Deleting a group keeps its transactions; the foreign key unlinks them. */
 export async function removeGroup(userId: string, id: string) {
-  await db.delete(trip).where(and(eq(trip.userId, userId), eq(trip.id, id)));
+  await db.delete(txnGroup).where(and(eq(txnGroup.userId, userId), eq(txnGroup.id, id)));
 }
 
 /** Link (groupId) or unlink (null) these transactions. Only this user's rows; the group is checked by the caller. */
 export async function setGroup(userId: string, kind: GroupKind, ids: string[], groupId: string | null) {
-  await db.update(transaction).set({ [kind === "trip" ? "tripId" : "chapterId"]: groupId, updatedAt: new Date() })
+  await db.update(transaction).set({ [kind === "event" ? "eventId" : "chapterId"]: groupId, updatedAt: new Date() })
     .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
 }

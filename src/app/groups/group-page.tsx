@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { listTransactions, spendingSums } from "@/db/queries";
-import { getGroup, unlinkedDuring, type GroupKind } from "@/db/trips";
+import { getGroup, unlinkedDuring, type GroupKind } from "@/db/groups";
 import { todayLocal } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
@@ -20,7 +20,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
   const group = await getGroup(userId, await id, kind);
   if (!group) notFound();
   const end = group.endDate ?? today;
-  const filter = kind === "trip" ? { tripId: group.id } : { chapterId: group.id };
+  const filter = kind === "event" ? { eventId: group.id } : { chapterId: group.id };
   const [sums, linked, suggested] = await Promise.all([
     spendingSums(userId, "1900-01-01", "9999-12-31", { kind, id: group.id }), // linked ones even if dated outside (a flight booked early)
     listTransactions(userId, filter, 1000),
@@ -31,7 +31,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
   const days = groupDays(group.startDate, group.endDate, today);
   const [dollars, cents] = splitCents(total);
 
-  // Day by day for trips; week by week for long chapters, so the bars stay readable.
+  // Day by day for events; week by week for long chapters, so the bars stay readable.
   const step = days > 45 ? 7 : 1;
   const buckets = Array.from({ length: Math.ceil(days / step) }, (_, i) => addDays(group.startDate, i * step));
   const before = totalSpent(sums.filter((s) => s.date < group.startDate));

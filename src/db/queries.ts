@@ -3,14 +3,14 @@ import { cache } from "react";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
-import { category, moneyAccount, subcategory, transaction, trip } from "./schema";
+import { category, moneyAccount, subcategory, transaction, txnGroup } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { PastEntry } from "@/lib/suggest";
 import type { SpendingSum } from "@/lib/spending";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 import { monthRange, type Filters } from "@/lib/filters";
-import { linkColumn, type GroupKind } from "./trips";
+import { linkColumn, type GroupKind } from "./groups";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
@@ -56,13 +56,13 @@ export const getEntryOptions = cache(async (userId: string) => {
       .from(transaction)
       .where(and(eq(transaction.userId, userId), isNotNull(transaction.categoryId), sql`${transaction.description} <> ''`))
       .orderBy(transaction.type, lowerDesc, desc(transaction.date), desc(transaction.createdAt)),
-    db.select({ id: trip.id, kind: trip.kind, name: trip.name, startDate: trip.startDate, endDate: trip.endDate })
-      .from(trip)
-      .where(eq(trip.userId, userId))
-      .orderBy(desc(trip.startDate)),
+    db.select({ id: txnGroup.id, kind: txnGroup.kind, name: txnGroup.name, startDate: txnGroup.startDate, endDate: txnGroup.endDate })
+      .from(txnGroup)
+      .where(eq(txnGroup.userId, userId))
+      .orderBy(desc(txnGroup.startDate)),
   ]);
   return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[],
-    trips: groups.filter((g) => g.kind === "trip"), chapters: groups.filter((g) => g.kind === "chapter") };
+    events: groups.filter((g) => g.kind === "event"), chapters: groups.filter((g) => g.kind === "chapter") };
 });
 
 /** Turns table filters into SQL conditions (all must match). */
@@ -78,7 +78,7 @@ function filterWhere(userId: string, f: Filters) {
     when(f.subcategoryId, () => eq(transaction.subcategoryId, f.subcategoryId!)),
     when(f.type, () => eq(transaction.type, f.type!)),
     // Escape % and _ so they match literally, not as wildcards.
-    when(f.tripId, () => eq(transaction.tripId, f.tripId!)),
+    when(f.eventId, () => eq(transaction.eventId, f.eventId!)),
     when(f.chapterId, () => eq(transaction.chapterId, f.chapterId!)),
     when(f.q, () => ilike(transaction.description, `%${f.q!.replace(/[\\%_]/g, "\\$&")}%`)),
   );
@@ -103,7 +103,7 @@ export async function listTransactions(userId: string, filters: Filters = {}, li
       owedCents: transaction.owedCents,
       owedBy: transaction.owedBy,
       splitPeople: transaction.splitPeople,
-      tripId: transaction.tripId,
+      eventId: transaction.eventId,
       chapterId: transaction.chapterId,
       account: moneyAccount.name,
       toAccount: to.name,
@@ -121,7 +121,7 @@ export type TableRow = Awaited<ReturnType<typeof listTransactions>>[number];
 
 /** How many of these ids exist in `table` AND belong to this user. */
 async function countOwned(
-  table: typeof moneyAccount | typeof category | typeof subcategory | typeof transaction | typeof trip,
+  table: typeof moneyAccount | typeof category | typeof subcategory | typeof transaction | typeof txnGroup,
   userId: string,
   ids: string[],
   extra?: SQL,
@@ -144,8 +144,8 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
   if (t.reimbursesId) // parent must be this user's expense that someone owes on
     checks.push(countOwned(transaction, userId, [t.reimbursesId], and(eq(transaction.type, "expense"), isNotNull(transaction.owedCents))).then(one));
   // Each link must point at this user's group of the right kind.
-  if (t.tripId) checks.push(countOwned(trip, userId, [t.tripId], eq(trip.kind, "trip")).then(one));
-  if (t.chapterId) checks.push(countOwned(trip, userId, [t.chapterId], eq(trip.kind, "chapter")).then(one));
+  if (t.eventId) checks.push(countOwned(txnGroup, userId, [t.eventId], eq(txnGroup.kind, "event")).then(one));
+  if (t.chapterId) checks.push(countOwned(txnGroup, userId, [t.chapterId], eq(txnGroup.kind, "chapter")).then(one));
   return (await Promise.all(checks)).every(Boolean);
 }
 

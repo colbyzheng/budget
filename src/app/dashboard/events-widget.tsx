@@ -1,29 +1,29 @@
 import Link from "next/link";
-import type { GroupSummary } from "@/db/trips";
+import type { GroupSummary } from "@/db/groups";
 import { formatCents } from "@/lib/money";
 import { groupDates, groupDays } from "../groups/ui";
 import { card, cardTitle } from "./ui";
 
-/** Trips side by side: total as a bar, cost per day beside it (a long cheap trip vs a short pricey one).
- *  A trip happening now is in ink and says so. */
-export function TripsWidget({ trips, today }: { trips: GroupSummary[]; today: string }) {
-  const shown = trips.slice(0, 5);
+/** Events side by side: total as a bar, cost per day beside it (a long cheap event vs a short pricey one).
+ *  An event happening now is in ink and says so. */
+export function EventsWidget({ events, today }: { events: GroupSummary[]; today: string }) {
+  const shown = events.slice(0, 5);
   const max = Math.max(1, ...shown.map((t) => t.spentCents));
   return (
     <section className={card}>
       <div className="flex items-baseline justify-between">
-        <h2 className={cardTitle}>Trips</h2>
-        <Link href="/trips" className="text-sm text-muted hover:text-ink">All trips</Link>
+        <h2 className={cardTitle}>Events</h2>
+        <Link href="/events" className="text-sm text-muted hover:text-ink">All events</Link>
       </div>
       {shown.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">Group a trip&apos;s spending in one place. <Link href="/trips" className="font-medium text-ink underline underline-offset-2">Add a trip</Link></p>
+        <p className="mt-3 text-sm text-muted">Group an event&apos;s spending in one place. <Link href="/events" className="font-medium text-ink underline underline-offset-2">Add an event</Link></p>
       ) : (
         <ul className="mt-4 space-y-3">
           {shown.map((t) => {
             const now = t.startDate <= today && (!t.endDate || today <= t.endDate);
             return (
               <li key={t.id}>
-                <Link href={`/trips/${t.id}`} className="group pressable -mx-2 block rounded-xl px-2 py-1.5 hover:bg-line/40">
+                <Link href={`/events/${t.id}`} className="group pressable -mx-2 block rounded-xl px-2 py-1.5 hover:bg-line/40">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="min-w-0 truncate font-medium">{t.name}{now && <span className="ml-2 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-canvas">Now</span>}</span>
                     <span className="amount shrink-0 font-semibold tabular-nums">{formatCents(t.spentCents)}</span>

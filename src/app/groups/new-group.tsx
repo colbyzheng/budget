@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import type { GroupKind } from "@/db/trips";
+import type { GroupKind } from "@/db/groups";
 import { createGroup } from "./actions";
 import { GROUP } from "./ui";
 
@@ -18,7 +18,7 @@ export function NewGroup({ kind, today }: { kind: GroupKind; today: string }) {
         <input name="name" placeholder={g.example} required maxLength={80} className={input} /></label>
       <label className={label}>From<input name="startDate" type="date" defaultValue={today} required className={input} /></label>
       <label className={label}>{kind === "chapter" ? "To (optional)" : "To"}
-        <input name="endDate" type="date" defaultValue={kind === "trip" ? today : undefined} required={kind === "trip"} className={input} /></label>
+        <input name="endDate" type="date" defaultValue={kind === "event" ? today : undefined} required={kind === "event"} className={input} /></label>
       <button disabled={pending} className="h-11 rounded-xl bg-ink px-5 font-semibold text-canvas disabled:opacity-50">{pending ? "Creating…" : `Create ${g.one.toLowerCase()}`}</button>
       {state && !state.ok && <p role="status" className="w-full text-sm text-[var(--danger)]">{state.message}</p>}
     </form>

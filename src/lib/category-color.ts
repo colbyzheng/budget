@@ -2,7 +2,7 @@
 const VARS: Record<string, string> = {
   food: "--cat-food",
   transport: "--cat-transport",
-  "event/tickets": "--cat-event",
+  tickets: "--cat-tickets",
   purchases: "--cat-purchases",
   fun: "--cat-fun",
   subscriptions: "--cat-subscriptions",

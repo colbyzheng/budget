@@ -14,7 +14,7 @@ export const ACCOUNTS = [
   ["Fidelity Roth IRA", "investment"],
   ["Credit (unspecified)", "legacy"],
 ];
-export const CATEGORIES = ["Food", "Transport", "Event/Tickets", "Purchases", "Fun", "Subscriptions", "Gifts"];
+export const CATEGORIES = ["Food", "Transport", "Tickets", "Purchases", "Fun", "Subscriptions", "Gifts"];
 
 /** The user id for the first email in ALLOWED_EMAILS (they must have signed in once).
  *  @param {import("postgres").Sql} sql */

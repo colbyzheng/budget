@@ -1,8 +1,8 @@
-import type { GroupKind } from "@/db/trips";
+import type { GroupKind } from "@/db/groups";
 
 export const GROUP = {
-  trip: { one: "Trip", many: "Trips", base: "/trips", example: "Tokyo",
-    blurb: "Group a trip's spending in one place. Pick its dates; what you spent then is offered to link." },
+  event: { one: "Event", many: "Events", base: "/events", example: "Tokyo",
+    blurb: "Anything with dates: a trip, move-in week, a formal. Pick the dates; what you spent then is offered to link." },
   chapter: { one: "Chapter", many: "Chapters", base: "/chapters", example: "Amazon internship",
     blurb: "A stretch of life, like an internship or a job: what you earned and spent during it. Leave the end empty while it's still going." },
 } satisfies Record<GroupKind, unknown>;

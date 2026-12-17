@@ -1,25 +1,25 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getGroup, insertGroup, removeGroup, searchUnlinked, setGroup, type GroupKind } from "@/db/trips";
+import { getGroup, insertGroup, removeGroup, searchUnlinked, setGroup, type GroupKind } from "@/db/groups";
 import { requireUserId } from "@/lib/session";
 
 export type GroupState = { ok: boolean; message: string } | null;
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
-const kindOf = (k: unknown): GroupKind => (k === "chapter" ? "chapter" : "trip");
-const base = (k: GroupKind) => (k === "trip" ? "/trips" : "/chapters");
+const kindOf = (k: unknown): GroupKind => (k === "chapter" ? "chapter" : "event");
+const base = (k: GroupKind) => (k === "event" ? "/events" : "/chapters");
 const refresh = () => revalidatePath("/", "layout"); // groups show on Home, Transactions and the Add panel
 
-/** New trip or chapter from the form. A chapter may leave the end empty (still going). Opens it afterwards. */
+/** New event or chapter from the form. A chapter may leave the end empty (still going). Opens it afterwards. */
 export async function createGroup(_prev: GroupState, data: FormData): Promise<GroupState> {
   const userId = await requireUserId();
   const kind = kindOf(data.get("kind"));
   const name = String(data.get("name") ?? "").trim().slice(0, 80);
   const startDate = String(data.get("startDate") ?? ""), endRaw = String(data.get("endDate") ?? "");
   const endDate = endRaw || null;
-  if (!name) return { ok: false, message: kind === "trip" ? "Give the trip a name, like Tokyo." : "Give it a name, like Amazon internship." };
+  if (!name) return { ok: false, message: kind === "event" ? "Give the event a name, like Tokyo." : "Give it a name, like Amazon internship." };
   if (!isDate(startDate)) return { ok: false, message: "Pick a start date." };
-  if (kind === "trip" && !endDate) return { ok: false, message: "Pick when the trip ends." };
+  if (kind === "event" && !endDate) return { ok: false, message: "Pick when the event ends." };
   if (endDate && (!isDate(endDate) || endDate < startDate)) return { ok: false, message: "The end has to be on or after the start." };
   const id = await insertGroup(userId, { kind, name, startDate, endDate });
   refresh();

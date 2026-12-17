@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { listGroups, type GroupKind } from "@/db/trips";
+import { listGroups, type GroupKind } from "@/db/groups";
 import { todayLocal } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";

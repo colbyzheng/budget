@@ -6,7 +6,7 @@ import { formatCents, signedAmount } from "@/lib/money";
 import { bulkEditTransactions } from "../transactions/actions";
 
 type Acct = { id: string; name: string; kind: string };
-const REWARDS = new Set(["food", "fun", "event/tickets"]); // Savor pays extra on dining and entertainment
+const REWARDS = new Set(["food", "fun", "tickets"]); // Savor pays extra on dining and entertainment
 
 /** One row at a time, biggest thing on screen, with the likely account first (Superhuman-style triage).
  *  "Credit" rows: Savor (from July 2026) or BofA Unlimited. "Debit" rows: BofA Checking or a wallet like Venmo.

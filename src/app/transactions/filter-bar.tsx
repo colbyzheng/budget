@@ -7,19 +7,19 @@ import { TXN_TYPES } from "@/lib/txn-input";
 import { Icon } from "../ui-icon";
 
 type Opt = { id: string; name: string };
-type Props = { filters: Filters; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[]; trips: Opt[]; chapters: Opt[] };
-type Key = "month" | "account" | "type" | "category" | "subcategory" | "trip" | "chapter";
+type Props = { filters: Filters; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[]; events: Opt[]; chapters: Opt[] };
+type Key = "month" | "account" | "type" | "category" | "subcategory" | "event" | "chapter";
 
 /** Linear-style filters (Dec 15): each one reads as a sentence chip, "Category is Food". Click the value to
  *  change it, ✕ to drop it, "Filter" (or press F) to add one. Everything lives in the address, as before. */
-export function FilterBar({ filters, today, accounts, categories, subcategories, trips, chapters }: Props) {
+export function FilterBar({ filters, today, accounts, categories, subcategories, events, chapters }: Props) {
   const router = useRouter();
   const menu = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState<Key | null>(null); // second step of the menu: picking a value
 
   const values: Record<Key, string | undefined> = {
     month: filters.month, account: filters.accountId, type: filters.type,
-    category: filters.categoryId, subcategory: filters.subcategoryId, trip: filters.tripId, chapter: filters.chapterId,
+    category: filters.categoryId, subcategory: filters.subcategoryId, event: filters.eventId, chapter: filters.chapterId,
   };
   const choices: Record<Key, Opt[]> = {
     month: recentMonths(today),
@@ -27,10 +27,10 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
     type: TXN_TYPES.map((t) => ({ id: t, name: t[0].toUpperCase() + t.slice(1) })),
     category: categories,
     subcategory: subcategories.filter((s) => s.categoryId === filters.categoryId),
-    trip: trips,
+    event: events,
     chapter: chapters,
   };
-  const LABEL: Record<Key, string> = { month: "Month", account: "Account", type: "Type", category: "Category", subcategory: "Subcategory", trip: "Trip", chapter: "Chapter" };
+  const LABEL: Record<Key, string> = { month: "Month", account: "Account", type: "Type", category: "Category", subcategory: "Subcategory", event: "Event", chapter: "Chapter" };
 
   /** Change one filter and reload the list. A new category drops the old subcategory (it belonged to the old one). */
   const go = (key: Key | "q", value?: string) => {

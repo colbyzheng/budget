@@ -15,14 +15,14 @@
   /* Category hues: the dataviz palette, checked for colour-blind separation. */
   --cat-food: #257de0;
   --cat-transport: #f47230;
-  --cat-event: #00b894;
+  --cat-tickets: #00b894;
   --cat-purchases: #f2a600;
   --cat-fun: #ee7fac;
   --cat-subscriptions: #008a17;
   --cat-gifts: #6a4ce2;
   --cat-other: #9aa3b2;
   /* Text on each category colour */
-  --on-cat-food: #ffffff; --on-cat-transport: #121826; --on-cat-event: #121826; --on-cat-purchases: #121826;
+  --on-cat-food: #ffffff; --on-cat-transport: #121826; --on-cat-tickets: #121826; --on-cat-purchases: #121826;
   --on-cat-fun: #121826; --on-cat-subscriptions: #ffffff; --on-cat-gifts: #ffffff; --on-cat-other: #121826;
 }
 
@@ -37,7 +37,7 @@
     --danger: #f87171;
     --cat-food: #338ced;
     --cat-transport: #e76624;
-    --cat-event: #00a888;
+    --cat-tickets: #00a888;
     --cat-purchases: #d28e05;
     --cat-fun: #e24d8b;
     --cat-subscriptions: #0aac23;

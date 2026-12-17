@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { HideAmounts } from "./hide-amounts";
 import { SignOutButton } from "./sign-out-button";
 
-const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/trips", name: "Trips" }, { href: "/chapters", name: "Chapters" }, { href: "/balances", name: "Balances" }];
+const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/events", name: "Events" }, { href: "/chapters", name: "Chapters" }, { href: "/balances", name: "Balances" }];
 
 /** One bar on every signed-in page, so it never changes under you (Linear/Stripe style: quiet text tabs,
  *  the current page in ink with a 2px underline). */

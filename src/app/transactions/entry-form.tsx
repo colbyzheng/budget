@@ -9,15 +9,15 @@ import { createTransaction, updateTransaction, type ActionState } from "./action
 
 type Opt = { id: string; name: string };
 type Group = Opt & { startDate: string; endDate: string | null };
-/** Trips or chapters running on `date` (a chapter with no end is still going). */
-const tripsOn = (groups: Group[], date: string) => groups.filter((t) => t.startDate <= date && (!t.endDate || date <= t.endDate));
+/** Events or chapters running on `date` (a chapter with no end is still going). */
+const eventsOn = (groups: Group[], date: string) => groups.filter((t) => t.startDate <= date && (!t.endDate || date <= t.endDate));
 type Props = {
   accounts: Opt[];
   categories: Opt[];
   subcategories: (Opt & { categoryId: string })[];
   owed: OwedExpense[];
   history: PastEntry[];
-  trips: Group[];
+  events: Group[];
   chapters: Group[];
   today: string;
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
@@ -52,12 +52,12 @@ function check(v: Record<string, string>): Record<string, string> {
   return e;
 }
 
-export function EntryForm({ accounts, categories, subcategories, owed, history, trips, chapters, today, editing, onDone }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, history, events, chapters, today, editing, onDone }: Props) {
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({}); // shown after a Save/Add that didn't pass
-  // During a trip, new entries start linked to it (you can clear it).
-  const blank = { type: "expense", date: today, tripId: tripsOn(trips, today)[0]?.id ?? "", chapterId: tripsOn(chapters, today)[0]?.id ?? "" };
+  // During an event, new entries start linked to it (you can clear it).
+  const blank = { type: "expense", date: today, eventId: eventsOn(events, today)[0]?.id ?? "", chapterId: eventsOn(chapters, today)[0]?.id ?? "" };
   const [v, setV] = useState<Record<string, string>>(editing?.fields ?? blank);
   // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
   const [more, setMore] = useState(!!editing); // editing shows every field
@@ -76,9 +76,9 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
     setV((old) => {
       const next = { ...old, [name]: value };
       if (name === "categoryId") Object.assign(next, { subcategoryId: "", suggested: "" }); // your pick; no Boba under Transport
-      // A new date outside the chosen trip moves it to the trip on that date, if any.
-      if (name === "date" && !tripsOn(trips, value).some((t) => t.id === next.tripId)) next.tripId = tripsOn(trips, value)[0]?.id ?? "";
-      if (name === "date" && !tripsOn(chapters, value).some((t) => t.id === next.chapterId)) next.chapterId = tripsOn(chapters, value)[0]?.id ?? "";
+      // A new date outside the chosen event moves it to the event on that date, if any.
+      if (name === "date" && !eventsOn(events, value).some((t) => t.id === next.eventId)) next.eventId = eventsOn(events, value)[0]?.id ?? "";
+      if (name === "date" && !eventsOn(chapters, value).some((t) => t.id === next.chapterId)) next.chapterId = eventsOn(chapters, value)[0]?.id ?? "";
       // Auto-suggest fills the category only while it's empty or still our own guess, never over your pick (Colby, Dec 4).
       if ((name === "description" || name === "type") && (!next.categoryId || next.suggested)) {
         const s = suggestCategory(next.type as TxnType, next.description ?? "", history);
@@ -132,7 +132,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
     p.id === editing?.fields.reimbursesId ? { ...p, reimbursedCents: p.reimbursedCents - ownCents } : p);
   const parents = rankParents(owedNow, parseCents(v.amount ?? "") ?? 0);
 
-  const coversDate = (g: Group) => tripsOn([g], v.date ?? "").length > 0;
+  const coversDate = (g: Group) => eventsOn([g], v.date ?? "").length > 0;
   // Groups on today's date first (with a dot), then the rest; you can pick any (a flight booked weeks early).
   const groupChoices = (list: Group[]) => [...list].sort((a, b) => Number(coversDate(b)) - Number(coversDate(a)))
     .map((g) => ({ id: g.id, name: g.name, dot: coversDate(g) ? "var(--back)" : undefined }));
@@ -211,9 +211,9 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         </Field>
       )}
 
-      {/* Trips and chapters: always offered when you have any; the ones running on this date come first. */}
-      {trips.length > 0 && (
-        <Field group label="Trip (optional)" className={extra}><Chips {...chips("tripId")} optional options={groupChoices(trips)} /></Field>
+      {/* Events and chapters: always offered when you have any; the ones running on this date come first. */}
+      {events.length > 0 && (
+        <Field group label="Event (optional)" className={extra}><Chips {...chips("eventId")} optional options={groupChoices(events)} /></Field>
       )}
       {chapters.length > 0 && (
         <Field group label="Chapter (optional)" className={extra}><Chips {...chips("chapterId")} optional options={groupChoices(chapters)} /></Field>
@@ -242,7 +242,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       )}
 
       <button type="button" onClick={() => setMore(!more)} className="justify-self-center rounded-full px-3 py-1 text-sm text-muted hover:bg-line/50 sm:hidden">
-        {more ? "Fewer options" : "Date, trip, split…"}
+        {more ? "Fewer options" : "Date, event, split…"}
       </button>
 
       <div className="flex items-center gap-2 sm:col-span-2">

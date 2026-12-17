@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { spendingSums } from "@/db/queries";
 import { getSettings } from "@/db/settings";
-import { listGroups } from "@/db/trips";
+import { listGroups } from "@/db/groups";
 import { todayLocal } from "@/lib/dates";
 import { monthRange } from "@/lib/filters";
 import { requireUserId } from "@/lib/session";
@@ -15,7 +15,7 @@ import { MonthOverview } from "./dashboard/month-overview";
 import { PaceChart, type Comparison } from "./dashboard/pace-chart";
 import { monthName } from "./dashboard/ui";
 import { Weekday } from "./dashboard/weekday";
-import { TripsWidget } from "./dashboard/trips-widget";
+import { EventsWidget } from "./dashboard/events-widget";
 import { WidgetBoard } from "./dashboard/widget-board";
 import { MonthPicker } from "./month-picker";
 
@@ -33,10 +33,10 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonthNow, i - 23)); // the month picker's range
 
   // One query covers the two years; everything below is cut from it.
-  const [all, settings, trips] = await Promise.all([
+  const [all, settings, events] = await Promise.all([
     spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonthNow)[1]),
     getSettings(userId),
-    listGroups(userId, "trip"),
+    listGroups(userId, "event"),
   ]);
   const accounts = spendingBy(inMonth(all, month), "account");
   const accountId = one(params.account);
@@ -79,7 +79,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         return { month: m, total: totalSpent(s), categories: spendingBy(s, "category") };
       })} />
     ),
-    trips: <TripsWidget trips={trips} today={today} />,
+    events: <EventsWidget events={events} today={today} />,
   };
 
   return (

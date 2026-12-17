@@ -20,7 +20,7 @@ export type TxnInput = {
   owedCents: number | null;
   owedBy: string | null;
   splitPeople: number | null;
-  tripId: string | null; // any type can be part of a trip
+  eventId: string | null; // any type can be part of an event
   chapterId: string | null; // and of a chapter (an internship), at the same time
 };
 
@@ -91,13 +91,13 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
       owedCents,
       owedBy: get("owedBy"),
       splitPeople,
-      tripId: get("tripId"),
+      eventId: get("eventId"),
       chapterId: get("chapterId"),
     },
   };
 }
 
-/** "2026-12-04" is real; "2026-13-45" is not (round-trips through Date). */
+/** "2026-12-04" is real; "2026-13-45" is not (round-events through Date). */
 function isRealDate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 }
@@ -112,7 +112,7 @@ export function toFields(t: TxnInput): Record<string, string> {
     owed: t.owedCents == null ? null : centsToInput(t.owedCents), owedBy: t.owedBy,
     split: t.owedCents == null ? null : "1", // ticks "Split with others" so the owed fields show
     people: t.splitPeople?.toString() ?? null,
-    tripId: t.tripId,
+    eventId: t.eventId,
     chapterId: t.chapterId,
   };
   return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => !!e[1]));

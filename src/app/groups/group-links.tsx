@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
-import type { GroupKind } from "@/db/trips";
+import type { GroupKind } from "@/db/groups";
 import { signedAmount } from "@/lib/money";
 import type { TxnType } from "@/lib/txn-input";
 import { Icon } from "../ui-icon";
