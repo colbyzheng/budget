@@ -147,9 +147,9 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         <legend className="sr-only">Type</legend>
         <div className="relative grid grid-cols-2 rounded-xl bg-line/70 p-1 sm:grid-cols-4"
           style={{ "--i": TXN_TYPES.indexOf(type), "--col": TXN_TYPES.indexOf(type) % 2, "--row": Math.floor(TXN_TYPES.indexOf(type) / 2) } as React.CSSProperties}>
-          <span aria-hidden className="absolute left-1 top-1 h-[calc(50%-4px)] w-[calc(50%-4px)] translate-x-[calc(var(--col)*100%)] translate-y-[calc(var(--row)*100%)] rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] sm:h-[calc(100%-8px)] sm:w-[calc(25%-2px)] sm:translate-x-[calc(var(--i)*100%)] sm:translate-y-0" />
+          <span aria-hidden className="absolute left-1 top-1 h-[calc(50%-4px)] w-[calc(50%-4px)] translate-x-[calc(var(--col)*100%)] translate-y-[calc(var(--row)*100%)] slide rounded-lg bg-surface shadow-sm sm:h-[calc(100%-8px)] sm:w-[calc(25%-2px)] sm:translate-x-[calc(var(--i)*100%)] sm:translate-y-0" />
           {TXN_TYPES.map((t) => (
-            <label key={t} className={`pressable relative flex h-9 cursor-pointer items-center justify-center rounded-lg text-[13px] font-medium capitalize transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
+            <label key={t} className={`pressable relative flex h-9 cursor-pointer items-center justify-center rounded-lg text-[13px] font-medium capitalize transition-colors duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
               type === t ? "text-ink" : "text-muted hover:text-ink"}`}>
               <input type="radio" name="type" value={t} checked={type === t} onChange={() => set("type", t)} className="sr-only" />
               {t}

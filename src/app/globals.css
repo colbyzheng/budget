@@ -4,6 +4,7 @@
    the 7 categories, so it always means "this is a category". Backgrounds (Dec 16, backdrop.tsx): light is
    rice paper under an ink-wash landscape, dark is a neon night a step lighter than before. */
 :root {
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* Vaul's drawer curve; also used by .slide */
   --canvas: #f5f4f0;
   --surface: #ffffff;
   --ink: #121826;
@@ -123,7 +124,6 @@ html.hide-amounts .amount * { color: transparent !important; }
 /* Pop-ups (Modal). Entrances ease in over the iOS sheet curve; exits are quicker and plainer.
    The rule on [open] times the opening; the base rule times the closing. */
 dialog.sheet {
-  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* Vaul's drawer curve */
   margin: auto auto 0;
   width: 100%;
   max-width: none;
@@ -177,10 +177,16 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
   .menu-popover.for-month { position-anchor: --month; }
 }
 
-/* The backdrop photo: the painting sits low and soft; the neon street is dimmed so cards stay the brightest thing. */
-.backdrop-photo { object-position: 50% 100%; opacity: 0.55; filter: saturate(0.8); }
+/* The backdrop photo: clear at the edges, softened behind the middle where content sits, and a little more
+   at the top so the nav and page titles read on plain colour. */
+.backdrop-photo { object-position: 50% 45%; }
+.backdrop-wash {
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--canvas) 80%, transparent), transparent 30%),
+    radial-gradient(ellipse 62% 70% at 50% 45%, color-mix(in srgb, var(--canvas) 78%, transparent) 30%, color-mix(in srgb, var(--canvas) 25%, transparent) 100%);
+}
 @media (prefers-color-scheme: dark) {
-  .backdrop-photo { object-position: 60% 70%; opacity: 0.45; filter: saturate(1.1) brightness(0.75); }
+  .backdrop-photo { object-position: 50% 70%; filter: saturate(0.9); }
 }
 
 /* Scroll to reveal: rows fade up as they scroll into view (Apple's product pages; CSS scroll-driven, no JS). */
@@ -196,3 +202,11 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
 @keyframes reveal {
   from { opacity: 0; transform: translateY(14px); }
 }
+
+/* One motion for everything that slides or resizes in answer to a choice (Net/Gross, the type tabs, strip
+   segments and bars): long enough to follow with the eye, settling softly at the end. */
+.slide {
+  transition: transform 450ms var(--ease-sheet), width 450ms var(--ease-sheet), height 300ms var(--ease-sheet),
+    opacity 200ms ease-out, box-shadow 200ms ease-out, background 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .slide { transition-duration: 1ms; } }

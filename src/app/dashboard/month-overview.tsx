@@ -66,12 +66,12 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
         </div>
         <div role="radiogroup" aria-label="How to count money that came back"
           className="relative grid grid-cols-2 rounded-full bg-line/70 p-1 text-sm font-medium">
-          <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface shadow-sm transition-transform duration-200 ease-out"
+          <span aria-hidden className="slide absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface shadow-sm"
             style={{ transform: gross ? "translateX(100%)" : "none" }} />
           {(Object.keys(VIEWS) as View[]).map((v) => (
             <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)}
               title={v === "net" ? "Money that came back is taken off" : "Everything that went out; what came back is hatched"}
-              className={`relative min-h-9 rounded-full px-5 ${view === v ? "text-ink" : "text-muted hover:text-ink"}`}>
+              className={`relative min-h-9 rounded-full px-5 transition-colors duration-300 ${view === v ? "text-ink" : "text-muted hover:text-ink"}`}>
               {VIEWS[v]}
             </button>
           ))}
@@ -81,14 +81,14 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
       {/* The strip: this month's spending in category colours, on a track as long as last month's total. */}
       <div className="relative mt-8">
         {/* Not overflow-hidden, so the segment you point at can grow out of the strip; the ends are rounded instead. */}
-        <div className="flex h-8 w-full rounded-[10px] bg-line/70" role="img"
+        <div className="flex h-8 w-full items-center rounded-[10px] bg-line/70" role="img"
           aria-label={shown.map((c) => `${c.name} ${formatCents(amount(c))}`).join(", ")}>
           {shown.map((c) => {
             const share = amount(c) / scale;
             return (
               <div key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}
-                className={`relative flex h-full min-w-0 items-center overflow-hidden border-r-2 border-surface px-2 transition-[opacity,transform,box-shadow] duration-200 ease-out first:rounded-l-[10px] last:rounded-r-[10px] last:border-r-0 ${
-                  focus === c.id ? "z-10 scale-x-[1.04] scale-y-[1.35] rounded-md shadow-lg" : ""}`}
+                className={`slide relative flex min-w-0 items-center overflow-hidden border-r-2 border-surface px-2 first:rounded-l-[10px] last:rounded-r-[10px] last:border-r-0 ${
+                  focus === c.id ? "z-10 h-11 rounded-md shadow-lg" : "h-8"}`}
                 style={{
                   width: `${share * 100}%`,
                   opacity: focus && focus !== c.id ? 0.25 : 1,
@@ -136,7 +136,7 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
                 {positive && (
                   <div className="mt-2 flex items-center gap-3">
                     <div className={`flex-1 overflow-hidden rounded-full bg-line/70 transition-[height] duration-200 ease-out ${focus === c.id ? "h-3" : "h-1.5"}`}>
-                      <div className="h-full rounded-full transition-[width] duration-300 ease-out"
+                      <div className="slide h-full rounded-full"
                         style={{
                           width: `${(amount(c) / longest) * 100}%`,
                           background: gross && c.reimbursedCents > 0
