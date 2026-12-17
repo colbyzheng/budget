@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { DeletedTxn, TableRow } from "@/db/queries";
 import { categoryColor } from "@/lib/category-color";
 import { formatCents, signedAmount } from "@/lib/money";
@@ -45,6 +45,12 @@ export function TransactionTable({ rows, ...formProps }: Props) {
       if (result.undo) setUndo({ d: result.undo, label: row.description || row.type });
     });
   }
+  // The Undo bar goes away by itself after 8 seconds.
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
   function restore(d: DeletedTxn) {
     setUndo(null);
     startTransition(async () => setStatus(await undoDelete(d)));
@@ -93,8 +99,10 @@ export function TransactionTable({ rows, ...formProps }: Props) {
     if (!kind) return <td className={`px-2 py-3 ${className}`}>{display}</td>; // not editable here (use ⋯)
     if (!isEditing)
       return (
-        <td className={`cursor-text px-2 py-3 ${className}`} onClick={() => setEditing({ id: row.id, field })}>
-          <span className="-mx-1.5 rounded-md px-1.5 py-1 hover:bg-line/60">{display}</span>
+        <td className={`px-2 py-3 ${className}`}>
+          {/* A real button, so Tab + Enter edits a cell too. */}
+          <button type="button" onClick={() => setEditing({ id: row.id, field })}
+            className="-mx-1.5 cursor-text rounded-md px-1.5 py-1 text-[inherit] hover:bg-line/60">{display}</button>
         </td>
       );
     const current = toFields(row)[field] ?? "";
@@ -131,7 +139,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
           onApply={applyBulk} onCancel={() => setSelected(new Set())} />
       )}
       {undo && (
-        <div className={`${floatingBar} gap-3 bg-ink text-canvas`}>
+        <div role="status" className={`${floatingBar} gap-3 bg-ink text-canvas`}>
           Deleted &ldquo;{undo.label}&rdquo;
           <button type="button" onClick={() => restore(undo.d)} className="rounded-full px-2 py-1 font-semibold hover:bg-canvas/15">Undo</button>
         </div>

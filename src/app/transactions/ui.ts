@@ -5,5 +5,6 @@ export const box =
   "has-[option[value='']:checked]:text-muted";
 
 // Floating bars (bulk edit, Undo) sit in a dock over the bottom of the page, so the table never jumps.
-export const dock = "dock fixed bottom-6 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2";
-export const floatingBar = "flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm shadow-[0_8px_24px_rgb(0_0_0/0.16)]";
+// On a phone the bar wraps inside the screen instead of running off both edges.
+export const dock = "dock fixed inset-x-4 bottom-6 z-10 flex flex-col items-center gap-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2";
+export const floatingBar = "flex max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm shadow-[0_8px_24px_rgb(0_0_0/0.16)] sm:flex-nowrap sm:whitespace-nowrap sm:rounded-full";

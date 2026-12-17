@@ -94,7 +94,7 @@ export function MonthPicker({ month, first, last, totals, accountId, base = "/" 
               </>
             );
             return out ? <span key={m} className={cls}>{body}</span> : (
-              <Link key={m} href={href(m)} scroll={false} className={`pressable ${cls}`}
+              <Link key={m} href={href(m)} scroll={false} aria-current={here ? "date" : undefined} className={`pressable ${cls}`}
                 onClick={() => document.getElementById("month-grid")?.hidePopover()}>{body}</Link>
             );
           })}

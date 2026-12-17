@@ -180,23 +180,23 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       </div>
 
       {type !== "transfer" && (
-        <Field wide label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`} {...err("categoryId")}>
+        <Field group wide label={`${type === "expense" ? "Category" : "Category (optional)"}${v.suggested ? " · suggested" : ""}`} {...err("categoryId")}>
           <Chips {...chips("categoryId")} options={categories.map((c) => ({ ...c, dot: categoryColor(c.name) }))} />
         </Field>
       )}
       {type !== "transfer" && subs.length > 0 && (
-        <Field wide label="Subcategory (optional)" className={extra}><Chips {...chips("subcategoryId")} options={subs} optional /></Field>
+        <Field group wide label="Subcategory (optional)" className={extra}><Chips {...chips("subcategoryId")} options={subs} optional /></Field>
       )}
 
-      <Field wide label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
+      <Field group wide label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
         <Chips {...chips("accountId")} options={accounts} />
       </Field>
       {type === "transfer" && (
-        <Field wide label="To" {...err("toAccountId")}><Chips {...chips("toAccountId")} options={accounts.filter((a) => a.id !== v.accountId)} /></Field>
+        <Field group wide label="To" {...err("toAccountId")}><Chips {...chips("toAccountId")} options={accounts.filter((a) => a.id !== v.accountId)} /></Field>
       )}
 
       {type === "income" && (
-        <Field wide label="Source (optional)" className={extra}>
+        <Field group wide label="Source (optional)" className={extra}>
           <Chips {...chips("incomeSource")} optional options={INCOME_SOURCES.map((s) => ({ id: s, name: s.replace("_", " ") }))} />
         </Field>
       )}
@@ -213,10 +213,10 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
 
       {/* Trips and chapters: always offered when you have any; the ones running on this date come first. */}
       {trips.length > 0 && (
-        <Field label="Trip (optional)" className={extra}><Chips {...chips("tripId")} optional options={groupChoices(trips)} /></Field>
+        <Field group label="Trip (optional)" className={extra}><Chips {...chips("tripId")} optional options={groupChoices(trips)} /></Field>
       )}
       {chapters.length > 0 && (
-        <Field label="Chapter (optional)" className={extra}><Chips {...chips("chapterId")} optional options={groupChoices(chapters)} /></Field>
+        <Field group label="Chapter (optional)" className={extra}><Chips {...chips("chapterId")} optional options={groupChoices(chapters)} /></Field>
       )}
 
       {/* The switch and the fields it opens are one block, so a closed section leaves no gap. The fields open
@@ -227,7 +227,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
             Split with others
             {/* A switch, not a checkbox: it turns a section on (iOS). */}
             <input type="checkbox" role="switch" checked={!!v.split} onChange={(e) => set("split", e.target.checked ? "1" : "")}
-              className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition-colors before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-[var(--back)] checked:before:translate-x-4" />
+              className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-muted/45 transition-colors before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-[var(--back)] checked:before:translate-x-4" />
           </label>
           <div className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${v.split ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
             <div className="min-h-0 overflow-hidden">
@@ -288,12 +288,15 @@ function Chips({ name, value, onPick, options, optional, invalid, describedBy }:
 
 /** A label above one input, and the fix-it message under it when there is one. `wide` spans both columns on
  *  desktop; `className` e.g. hides it on a phone. The input points at the message with aria-describedby. */
-function Field({ label, wide, className = "", error, errorId, children }: {
-  label: string; wide?: boolean; className?: string; error?: string; errorId?: string; children: React.ReactNode;
+function Field({ label, wide, group, className = "", error, errorId, children }: {
+  label: string; wide?: boolean; group?: boolean; className?: string; error?: string; errorId?: string; children: React.ReactNode;
 }) {
+  // Chips are a group of choices, so they get a fieldset + legend; a single input gets a wrapping label.
+  const Wrap = group ? "fieldset" : "label";
+  const Title = group ? "legend" : "span";
   return (
     <div className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""} ${className}`}>
-      <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">{label}{children}</label>
+      <Wrap className="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium text-muted"><Title className={group ? "mb-1.5 p-0" : undefined}>{label}</Title>{children}</Wrap>
       {error && (
         <p id={errorId} className="flex items-center gap-1.5 text-[13px] text-[var(--danger)]">
           <svg aria-hidden width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-.9 4h1.8v5.2H9.1zm0 6.8h1.8v1.8H9.1z" /></svg>

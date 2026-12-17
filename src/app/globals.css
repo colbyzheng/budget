@@ -20,6 +20,9 @@
   --cat-subscriptions: #008a17;
   --cat-gifts: #6a4ce2;
   --cat-other: #9aa3b2;
+  /* Text on each category colour */
+  --on-cat-food: #ffffff; --on-cat-transport: #121826; --on-cat-event: #121826; --on-cat-purchases: #121826;
+  --on-cat-fun: #121826; --on-cat-subscriptions: #ffffff; --on-cat-gifts: #ffffff; --on-cat-other: #121826;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +42,7 @@
     --cat-subscriptions: #0aac23;
     --cat-gifts: #9887ef;
     --cat-other: #6b7587;
+    --on-cat-food: #0b1020; --on-cat-subscriptions: #0b1020; --on-cat-gifts: #0b1020; --on-cat-other: #ffffff;
   }
 }
 

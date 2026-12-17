@@ -63,7 +63,7 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
         <span key={k} className="flex h-9 items-center rounded-full bg-surface text-sm shadow-[inset_0_0_0_1px_var(--line)]">
           <span className="pl-3.5 text-muted">{LABEL[k]} is</span>
           {/* The value is a real select laid over the text, so changing it uses the phone's own picker. */}
-          <label className="relative ml-1 flex items-center gap-1.5 rounded-full px-1.5 py-1 font-medium hover:bg-line/60">
+          <label className="relative ml-1 flex items-center gap-1.5 rounded-full px-1.5 py-1 font-medium hover:bg-line/60 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink">
             {k === "category" && <span aria-hidden className="size-2 rounded-full" style={{ background: categoryColor(nameOf(k, values[k]!)) }} />}
             {nameOf(k, values[k]!)}
             <select aria-label={LABEL[k]} value={values[k]} onChange={(e) => go(k, e.target.value)}

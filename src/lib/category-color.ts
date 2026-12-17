@@ -17,6 +17,6 @@ export const categoryRank = (name: string) => {
   return i < 0 ? 99 : i;
 };
 
-// Text on a category's colour: white on the dark hues, navy on the light ones (contrast on both).
-const LIGHT_HUES = new Set(["transport", "event/tickets", "purchases", "fun"]);
-export const categoryInk = (name: string) => (LIGHT_HUES.has(name.toLowerCase()) ? "#121826" : "#ffffff");
+// Text on a category's colour: a per-theme token (globals.css --on-cat-*), since the dark-mode hues are lighter
+// and white text on them fell under contrast (UI audit, Dec 17).
+export const categoryInk = (name: string) => `var(--on${(VARS[name.toLowerCase()] ?? "--cat-other").slice(1)})`;

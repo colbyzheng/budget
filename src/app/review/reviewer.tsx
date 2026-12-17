@@ -51,7 +51,9 @@ export function Reviewer({ rows, accounts }: { rows: ReviewRow[]; accounts: Acct
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Not while typing (the Add panel can be open on this page) or with a modifier.
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, select, textarea, dialog[open]")) return;
       const n = Number(e.key);
       if (n >= 1 && n <= ordered.length) pick(ordered[n - 1].id);
       if (e.key === "s") skip();

@@ -14,8 +14,8 @@ export function TopNav() {
   return (
     <header className="mx-auto flex w-full max-w-[90rem] items-center gap-3 whitespace-nowrap px-4 pt-4 sm:gap-6 sm:px-6 lg:px-10">
       <span className="text-lg font-bold tracking-tight">Budget</span>
-      {/* Six pages don't fit a phone: the tabs scroll sideways (the bar itself never changes). */}
-      <nav className="flex min-w-0 self-stretch overflow-x-auto [scrollbar-width:none] sm:gap-1">
+      {/* The tabs don't all fit a phone: they scroll sideways, and the right edge fades so you can tell there's more. */}
+      <nav className="flex min-w-0 self-stretch overflow-x-auto [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:gap-1">
         {PAGES.map((p) => {
           const here = p.href === "/" ? path === "/" : path.startsWith(p.href);
           return (
