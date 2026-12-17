@@ -75,10 +75,10 @@ export function MonthPicker({ month, first, last, totals, accountId, base = "/" 
         className="menu-popover for-month w-72 rounded-2xl border border-line bg-surface p-3 text-ink shadow-[0_12px_32px_rgb(0_0_0/0.14)]">
         <div className="mb-2 flex items-center justify-between">
           <button type="button" aria-label="Previous year" disabled={`${year}-12` < first} onClick={() => setYear(year - 1)}
-            className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 disabled:opacity-30"><Icon size={16} d="M12.5 5l-5 5 5 5" /></button>
+            className="tap flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 disabled:opacity-30"><Icon size={16} d="M12.5 5l-5 5 5 5" /></button>
           <span className="font-semibold">{year}</span>
           <button type="button" aria-label="Next year" disabled={`${year + 1}-01` > last} onClick={() => setYear(year + 1)}
-            className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 disabled:opacity-30"><Icon size={16} d="M7.5 5l5 5-5 5" /></button>
+            className="tap flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 disabled:opacity-30"><Icon size={16} d="M7.5 5l5 5-5 5" /></button>
         </div>
         <div className="grid grid-cols-3 gap-1">
           {months.map((m) => {

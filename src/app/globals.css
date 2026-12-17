@@ -210,3 +210,10 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
     opacity 200ms ease-out, box-shadow 200ms ease-out, background 300ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) { .slide { transition-duration: 1ms; } }
+
+/* Small controls keep their look but get a 44px hit area on touch screens (Apple's minimum; UI audit Dec 17).
+   An invisible ::after grows the tap target around the centre. */
+.tap { position: relative; }
+@media (pointer: coarse) {
+  .tap::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%; }
+}

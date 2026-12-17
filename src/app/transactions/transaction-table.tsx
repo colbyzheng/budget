@@ -69,7 +69,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
     return (
       <input type="checkbox" aria-label={label} checked={n > 0 && n === ids.length} onChange={() => toggle(ids)}
         ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length; }} // the "–" box: some of the month is ticked
-        className="size-4 align-middle accent-[var(--ink)]" />
+        className="size-4 align-middle accent-[var(--ink)] pointer-coarse:size-6" />
     );
   };
 
@@ -179,11 +179,11 @@ export function TransactionTable({ rows, ...formProps }: Props) {
                     {/* Row actions show on hover with a mouse; always visible on touch screens. */}
                     <td className="whitespace-nowrap pr-2 text-right [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">
                       <button type="button" aria-label="Edit all fields" onClick={() => setOpen(r)}
-                        className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+                        className="tap inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
                         <Icon size={16} d="M5 10h.01M10 10h.01M15 10h.01" />
                       </button>
                       <button type="button" aria-label="Delete" onClick={() => remove(r)}
-                        className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]">
+                        className="tap inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]">
                         <Icon size={14} d="M5 5l10 10M15 5L5 15" />
                       </button>
                     </td>

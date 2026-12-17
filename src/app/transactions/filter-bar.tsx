@@ -53,6 +53,9 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // After the list re-renders (a new step), put focus on its first real choice.
+  const focusFirst = () => requestAnimationFrame(() => menu.current?.querySelector<HTMLButtonElement>("[data-choice]")?.focus());
+
   const active = (Object.keys(values) as Key[]).filter((k) => values[k]);
   const open = (Object.keys(values) as Key[]).filter((k) => !values[k] && choices[k].length > 0);
   const nameOf = (k: Key, id: string) => choices[k].find((o) => o.id === id)?.name ?? "…";
@@ -87,12 +90,28 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
         </button>
       )}
       {/* Native popover: closes on Escape or a click outside for free. */}
-      <div ref={menu} id="filter-menu" popover="auto"
+      {/* Keyboard: focus lands on the first item when it opens (or moves to step 2); ↑/↓ move between items. */}
+      <div ref={menu} id="filter-menu" popover="auto" role="menu" aria-label={adding ? `Pick a ${LABEL[adding].toLowerCase()}` : "Filter by"}
+        onToggle={(e) => (e as unknown as ToggleEvent).newState === "open" && focusFirst()}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+          e.preventDefault();
+          const items = [...(menu.current?.querySelectorAll("button") ?? [])];
+          const i = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+        }}
         className="menu-popover max-h-80 w-56 overflow-y-auto rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[0_12px_32px_rgb(0_0_0/0.14)]">
+        {/* Step 2 says which filter you're picking, with a way back. */}
+        {adding && (
+          <button type="button" role="menuitem" onClick={() => { setAdding(null); focusFirst(); }}
+            className="mb-1 flex w-full items-center gap-1.5 rounded-lg border-b border-line px-2 py-2 text-left text-xs font-semibold text-muted hover:bg-canvas hover:text-ink">
+            <Icon size={12} d="M12.5 5l-5 5 5 5" />{LABEL[adding]}
+          </button>
+        )}
         {(adding ? choices[adding] : open.map((k) => ({ id: k, name: LABEL[k] }))).map((o) => (
-          <button key={o.id} type="button"
+          <button key={o.id} type="button" role="menuitem" data-choice
             onClick={() => {
-              if (!adding) return setAdding(o.id as Key);
+              if (!adding) { setAdding(o.id as Key); return focusFirst(); }
               menu.current?.hidePopover();
               go(adding, o.id);
             }}

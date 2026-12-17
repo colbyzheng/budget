@@ -149,7 +149,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
           style={{ "--i": TXN_TYPES.indexOf(type), "--col": TXN_TYPES.indexOf(type) % 2, "--row": Math.floor(TXN_TYPES.indexOf(type) / 2) } as React.CSSProperties}>
           <span aria-hidden className="absolute left-1 top-1 h-[calc(50%-4px)] w-[calc(50%-4px)] translate-x-[calc(var(--col)*100%)] translate-y-[calc(var(--row)*100%)] slide rounded-lg bg-surface shadow-sm sm:h-[calc(100%-8px)] sm:w-[calc(25%-2px)] sm:translate-x-[calc(var(--i)*100%)] sm:translate-y-0" />
           {TXN_TYPES.map((t) => (
-            <label key={t} className={`pressable relative flex h-9 cursor-pointer items-center justify-center rounded-lg text-[13px] font-medium capitalize transition-colors duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
+            <label key={t} className={`pressable relative flex h-9 cursor-pointer pointer-coarse:h-11 items-center justify-center rounded-lg text-[13px] font-medium capitalize transition-colors duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
               type === t ? "text-ink" : "text-muted hover:text-ink"}`}>
               <input type="radio" name="type" value={t} checked={type === t} onChange={() => set("type", t)} className="sr-only" />
               {t}
@@ -274,7 +274,7 @@ function Chips({ name, value, onPick, options, optional, invalid, describedBy }:
       {all.map((o) => {
         const on = value === o.id;
         return (
-          <label key={o.id || "none"} className={`pressable flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-[background-color,box-shadow,color] duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${
+          <label key={o.id || "none"} className={`pressable flex h-9 cursor-pointer items-center gap-2 rounded-full pointer-coarse:h-11 px-3.5 text-sm font-medium transition-[background-color,box-shadow,color] duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${
             on ? "bg-ink text-canvas" : invalid ? "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--danger)]" : "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)] hover:shadow-[inset_0_0_0_1px_var(--muted)]"}`}>
             <input type="radio" name={name} value={o.id} checked={on} onChange={() => onPick(o.id)} className="sr-only" />
             {o.dot && <span aria-hidden className={`size-2.5 rounded-full ${on ? "ring-2 ring-canvas/70" : ""}`} style={{ background: o.dot }} />}

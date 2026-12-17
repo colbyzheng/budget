@@ -40,7 +40,7 @@ export function GroupLinks({ kind, groupId, linked, suggested }: { kind: GroupKi
       <span className={`amount w-24 text-right font-medium tabular-nums ${r.type === "expense" ? "" : "text-back"}`}>{signedAmount(r.type, r.amountCents)}</span>
     </li>
   );
-  const iconBtn = "flex size-7 shrink-0 items-center justify-center rounded-full";
+  const iconBtn = "tap flex size-7 shrink-0 items-center justify-center rounded-full";
 
   return (
     <div className="grid gap-8">
@@ -72,7 +72,7 @@ export function GroupLinks({ kind, groupId, linked, suggested }: { kind: GroupKi
           <ul className="rounded-2xl border border-dashed border-muted/40 bg-surface/70">
             {suggested.map((r) => row(r,
               <input type="checkbox" aria-label={`Link ${r.description || r.type}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)}
-                className="size-4 accent-[var(--ink)]" />))}
+                className="size-4 accent-[var(--ink)] pointer-coarse:size-6" />))}
           </ul>
         </section>
       )}

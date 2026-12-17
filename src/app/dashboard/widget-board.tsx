@@ -91,13 +91,21 @@ export function WidgetBoard({ layout: saved, widgets }: { layout: Layout; widget
 function Tile({ id, size, onResize, onRemove, children }: {
   id: WidgetId; size: Size; onResize: (s: Size) => void; onRemove: () => void; children: React.ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  // The mouse/finger can grab anywhere on the tile; keyboard and screen readers use the handle (Space, arrows, Space).
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} aria-label={`${WIDGETS[id]}: drag to move`}
+    <section ref={setNodeRef} {...listeners} aria-label={WIDGETS[id]}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`relative min-w-0 cursor-grab touch-none rounded-2xl outline-2 outline-dashed outline-offset-4 ${SPAN[size]} ${
         isDragging ? "z-10 cursor-grabbing outline-ink shadow-2xl" : "outline-muted/40"}`}>
       <div className="pointer-events-none h-full select-none opacity-60 [&>*]:h-full" inert>{children}</div>
+      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={`Move ${WIDGETS[id]}`}
+        aria-roledescription="draggable widget"
+        className="absolute left-2 top-2 flex size-9 cursor-grab items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-ink">
+        <svg aria-hidden width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+          {[6, 10, 14].flatMap((y) => [7, 13].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}
+        </svg>
+      </button>
       <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full border border-line bg-surface p-1 shadow-sm"
         onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         {SIZES.map((s) => (
@@ -109,6 +117,6 @@ function Tile({ id, size, onResize, onRemove, children }: {
           <Icon size={13} d="M5 5l10 10M15 5L5 15" />
         </button>
       </div>
-    </div>
+    </section>
   );
 }
