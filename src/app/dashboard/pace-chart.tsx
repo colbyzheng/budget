@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { formatCents } from "@/lib/money";
+import { formatCents, formatWhole } from "@/lib/money";
 import { Modal } from "../modal";
 import { Icon } from "../ui-icon";
 import { card, cardTitle, monthName } from "./ui";
@@ -119,7 +119,7 @@ function Lines({ days, span, vs, read, setDay, tall, label }: {
       {ticks.map((t) => (
         <span key={t} className="amount pointer-events-none absolute left-0 -translate-y-full pb-0.5 text-[11px] text-muted tabular-nums"
           style={{ top: `${(y(t) / H) * 100}%` }}>
-          {formatCents(t).replace(/\.\d\d$/, "")}
+          {formatWhole(t)}
         </span>
       ))}
     </div>

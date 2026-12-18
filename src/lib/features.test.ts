@@ -19,3 +19,11 @@ it("rules fill only empty categories; subscriptions need 3 monthly charges unles
   expect(findSubscriptions([...spotify, ...wawa]).map((s) => [s.name, s.next])).toEqual([["Spotify", "2026-12-17"]]);
   expect(findSubscriptions([...spotify, ...wawa], [{ key: "spotify", keep: false }, { key: "wawa", keep: true }]).map((s) => s.name)).toEqual(["Wawa"]);
 });
+
+it("a subscription whose next date passed with no new charge is due, then late; it doesn't roll forward", () => {
+  const spotify = ["2026-09-17", "2026-10-17", "2026-11-17"].map((date) => ({ date, description: "Spotify", cents: 741 }));
+  const at = (today: string) => findSubscriptions(spotify, [], today).map((s) => [s.next, s.status]);
+  expect(at("2026-12-10")).toEqual([["2026-12-17", "upcoming"]]);
+  expect(at("2026-12-18")).toEqual([["2026-12-17", "due"]]);
+  expect(at("2026-12-25")).toEqual([["2026-12-17", "late"]]);
+});

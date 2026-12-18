@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db } from ".";
 import { moneyAccount, transaction, txnGroup } from "./schema";
 
@@ -35,12 +35,13 @@ export async function getGroup(userId: string, id: string, kind?: GroupKind) {
 const txnFields = { id: transaction.id, date: transaction.date, description: transaction.description,
   type: transaction.type, amountCents: transaction.amountCents, account: moneyAccount.name };
 
-/** Transactions in the group's dates (open chapters: up to today) not in any group of this kind yet: offered to link. */
+/** Transactions in the group's dates (open chapters: up to today) not in any group of this kind yet: offered to link.
+ *  Transfers (card payoffs, investing) stay out: they're never part of what something cost. */
 export async function unlinkedDuring(userId: string, kind: GroupKind, from: string, to: string) {
   return db.select(txnFields)
     .from(transaction)
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
-    .where(and(eq(transaction.userId, userId), isNull(linkColumn(kind)), gte(transaction.date, from), lte(transaction.date, to)))
+    .where(and(eq(transaction.userId, userId), isNull(linkColumn(kind)), ne(transaction.type, "transfer"), gte(transaction.date, from), lte(transaction.date, to)))
     .orderBy(transaction.date)
     .limit(300);
 }

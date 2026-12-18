@@ -14,7 +14,7 @@ async function Subscriptions() {
   const today = todayLocal();
   const since = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
   const { charges, pins } = await subscriptionData(userId, since);
-  const subs = findSubscriptions(charges, pins);
+  const subs = findSubscriptions(charges, pins, today);
   // For "Add": anything you've bought that isn't already on the list, newest first.
   const on = new Set(subs.map((s) => s.key));
   const candidates = [...Map.groupBy(charges, (c) => subKey(c.description))]
@@ -26,7 +26,7 @@ async function Subscriptions() {
 
 export default function SubscriptionsPage() {
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 pb-24 pt-8 sm:px-6">
+    <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
       <h1 className="mb-6 text-3xl font-bold tracking-tight">Subscriptions</h1>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-line/50" />}><Subscriptions /></Suspense>
     </main>

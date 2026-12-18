@@ -1,5 +1,12 @@
 // Shared look for the dashboard.
 import { formatCents } from "@/lib/money";
+import type { Spending } from "@/lib/spending";
+
+/** Cookie holding the day the $500 banner was closed (read on the server, so it stays closed all day). */
+export const BANNER_COOKIE = "spend-banner-dismissed";
+
+/** The category rows Home lists: spent something, or got something back. */
+export const listed = (categories: Spending[]) => categories.filter((c) => c.spentCents > 0 || c.reimbursedCents > 0);
 
 export const card = "rounded-2xl border border-line bg-surface p-5 sm:p-6";
 export const cardTitle = "text-base font-semibold";

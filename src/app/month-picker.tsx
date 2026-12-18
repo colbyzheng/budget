@@ -1,9 +1,8 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { formatCents } from "@/lib/money";
+import { useEffect, useOptimistic, useState } from "react";
+import { formatWhole } from "@/lib/money";
 import { addMonths } from "@/lib/spending";
+import { SwitchLink, useSwitch } from "./dashboard/switcher";
 import { Icon } from "./ui-icon";
 
 type Props = {
@@ -21,14 +20,15 @@ const name = (m: string, opts: Intl.DateTimeFormatOptions) =>
 /** ‹ November 2026 › (Colby, Dec 16, replacing the dropdown). Arrows, ←/→ keys, or a sideways swipe step a month;
  *  the title opens a year of months with each one's total (Apple Calendar's year view). Kept in ?month= for bookmarks. */
 export function MonthPicker({ month, first, last, totals, accountId, base = "/", params }: Props) {
-  const router = useRouter();
+  const switchTo = useSwitch(); // on Home: keeps the old month on screen (dimmed) until the new one is ready
+  const [shown, setShown] = useOptimistic(month); // the title flips to the new month at once
   const href = (m: string) => `${base}?month=${m}${accountId ? `&account=${accountId}` : ""}${params ? `&${params}` : ""}`;
-  const prev = month > first ? addMonths(month, -1) : null;
-  const next = month < last ? addMonths(month, 1) : null;
+  const prev = shown > first ? addMonths(shown, -1) : null; // from the shown month, so quick presses keep stepping
+  const next = shown < last ? addMonths(shown, 1) : null;
   const [year, setYear] = useState(Number(month.slice(0, 4))); // the grid's year; resets with the month (keyed)
 
   useEffect(() => {
-    const go = (m: string | null) => m && router.push(href(m), { scroll: false });
+    const go = (m: string | null) => m && switchTo(href(m), () => setShown(m));
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && t.closest("input, select, textarea, dialog[open], [popover]:popover-open");
     const key = (e: KeyboardEvent) => {
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -56,10 +56,10 @@ export function MonthPicker({ month, first, last, totals, accountId, base = "/",
 
   const arrow = (m: string | null, label: string, d: string) =>
     m ? (
-      <Link href={href(m)} scroll={false} aria-label={label} aria-keyshortcuts={label.startsWith("Prev") ? "ArrowLeft" : "ArrowRight"}
+      <SwitchLink href={href(m)} onSwitch={() => setShown(m)} aria-label={label} aria-keyshortcuts={label.startsWith("Prev") ? "ArrowLeft" : "ArrowRight"}
         className="pressable flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink">
         <Icon size={18} d={d} />
-      </Link>
+      </SwitchLink>
     ) : <span aria-hidden className="size-10 opacity-30 flex items-center justify-center text-muted"><Icon size={18} d={d} /></span>;
 
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
@@ -68,7 +68,7 @@ export function MonthPicker({ month, first, last, totals, accountId, base = "/",
       {arrow(prev, "Previous month", "M12.5 5l-5 5 5 5")}
       <button type="button" popoverTarget="month-grid"
         className="month-anchor pressable rounded-lg px-2 py-1 text-2xl font-bold tracking-tight hover:bg-surface">
-        {name(month, { month: "long", year: "numeric" })}
+        {name(shown, { month: "long", year: "numeric" })}
       </button>
       {arrow(next, "Next month", "M7.5 5l5 5-5 5")}
 
@@ -90,13 +90,13 @@ export function MonthPicker({ month, first, last, totals, accountId, base = "/",
               <>
                 <span className="font-medium">{name(m, { month: "short" })}</span>
                 <span className={`amount text-xs tabular-nums ${here ? "text-canvas/70" : "text-muted"}`}>
-                  {out ? "–" : formatCents(totals[m] ?? 0).replace(/\.\d\d$/, "")}
+                  {out ? "–" : formatWhole(totals[m] ?? 0)}
                 </span>
               </>
             );
             return out ? <span key={m} className={cls}>{body}</span> : (
-              <Link key={m} href={href(m)} scroll={false} aria-current={here ? "date" : undefined} className={`pressable ${cls}`}
-                onClick={() => document.getElementById("month-grid")?.hidePopover()}>{body}</Link>
+              <SwitchLink key={m} href={href(m)} onSwitch={() => setShown(m)} aria-current={here ? "date" : undefined} className={`pressable ${cls}`}
+                onClick={() => document.getElementById("month-grid")?.hidePopover()}>{body}</SwitchLink>
             );
           })}
         </div>

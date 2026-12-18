@@ -10,8 +10,19 @@ export type Filters = {
   eventId?: string;
   chapterId?: string;
   q?: string; // text in the description
+  inMonth?: boolean; // a search limited to the month on screen (?scope=month); otherwise it looks through all months
   flow?: Flow; // the tabs: money out, money in, or moving your own money
 };
+
+/** The bucket for rows with no category: spendingSums names it, and `?category=none` filters to it. */
+export const UNCATEGORIZED = { id: "none", name: "Uncategorized" } as const;
+
+/** Where a category row links. Uncategorized has no page of its own (/categories/none would 404), so it opens
+ *  Transactions filtered to rows with no category. */
+export function categoryHref(id: string, month?: string, accountId?: string): string {
+  const q = [month && `month=${month}`, accountId && `account=${accountId}`].filter(Boolean);
+  return id === UNCATEGORIZED.id ? `/transactions?${["category=none", ...q].join("&")}` : `/categories/${id}${q.length ? `?${q.join("&")}` : ""}`;
+}
 
 export const FLOWS = { out: "Out", in: "In", transfer: "Transfers" } as const;
 export type Flow = keyof typeof FLOWS;
@@ -35,6 +46,7 @@ export function parseFilters(params: Params): Filters {
     eventId: get("event"),
     chapterId: get("chapter"),
     q: get("q")?.slice(0, 100),
+    inMonth: get("scope") === "month" || undefined,
     flow: flow && flow in FLOWS ? (flow as Flow) : undefined,
   };
 }

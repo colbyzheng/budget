@@ -18,6 +18,7 @@ const PAGES: [string, string][] = [["Home", "/"], ["Transactions", "/transaction
 export function CommandPalette({ accounts, categories }: { accounts: Opt[]; categories: Opt[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false); // stays mounted after `open` goes false, until the exit animation ends
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Item[]>([]);
   const [at, setAt] = useState(0);
@@ -26,7 +27,7 @@ export function CommandPalette({ accounts, categories }: { accounts: Opt[]; cate
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setOpen((o) => !o); }
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setShown(true); setOpen((o) => !o); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -40,7 +41,8 @@ export function CommandPalette({ accounts, categories }: { accounts: Opt[]; cate
       setFound([
         ...r.groups.map((g) => ({ key: g.id, label: g.name, hint: g.kind === "event" ? "Event" : "Chapter", href: `/${g.kind === "event" ? "events" : "chapters"}/${g.id}` })),
         ...r.txns.map((t) => ({ key: t.id, label: t.description, hint: `${new Date(`${t.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} · ${formatCents(t.amountCents)}`,
-          href: `/transactions?q=${encodeURIComponent(t.description)}` })),
+          // Straight to that row: its month, with the row open in the side panel (or sheet).
+          href: `/transactions?month=${t.date.slice(0, 7)}&open=${t.id}` })),
       ]);
     }), 150);
     return () => clearTimeout(t);
@@ -54,17 +56,17 @@ export function CommandPalette({ accounts, categories }: { accounts: Opt[]; cate
     ...(term ? categories.filter((c) => has(c.name)).map((c) => ({ key: c.id, label: c.name, hint: "Category", href: `/categories/${c.id}`, dot: categoryColor(c.name) })) : []),
   ];
   const items = [...local, ...(term.length >= 2 ? found : [])].slice(0, 30);
-  const go = (it: Item | undefined) => { if (!it) return; setOpen(false); setQ(""); router.push(it.href); };
-  const close = () => { setOpen(false); setQ(""); setFound([]); };
+  const go = (it: Item | undefined) => { if (!it) return; setOpen(false); router.push(it.href); };
+  const closed = () => { setOpen(false); setShown(false); setQ(""); setFound([]); };
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Search (⌘K)" aria-keyshortcuts="Meta+K"
+      <button type="button" onClick={() => { setShown(true); setOpen(true); }} aria-label="Search (⌘K)" aria-keyshortcuts="Meta+K"
         className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-24 z-10 flex size-14 items-center justify-center rounded-full bg-surface text-ink shadow-[0_6px_16px_rgb(0_0_0/0.14)] sm:hidden">
         <Icon d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" size={20} />
       </button>
-      {open && (
-        <Modal onClose={close}>
+      {shown && (
+        <Modal open={open} onClose={closed}>
           <div className="-mx-1 flex items-center gap-2 border-b border-line px-1 pb-3">
             <Icon d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" size={18} />
             <input autoFocus value={q} placeholder="Search or jump to…" aria-label="Search" role="combobox" aria-expanded aria-controls="palette-list"

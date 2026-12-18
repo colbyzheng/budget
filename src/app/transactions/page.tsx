@@ -17,9 +17,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
   const userId = await requireUserId();
   const today = todayLocal();
   const thisMonth = today.slice(0, 7);
-  const asked = parseFilters(await searchParams);
-  // One month per page (Lunch Money): this month unless you pick another. A search looks through all of them.
-  const filters = asked.q ? asked : { ...asked, month: asked.month && asked.month <= thisMonth ? asked.month : thisMonth };
+  const params = await searchParams;
+  const asked = parseFilters(params);
+  // One month per page (Lunch Money): this month unless you pick another. A search looks through all of them,
+  // unless its scope is set to the month on screen (the address keeps that month either way).
+  const month = asked.month && asked.month <= thisMonth ? asked.month : thisMonth;
+  const filters = asked.q && !asked.inMonth ? { ...asked, month: undefined } : { ...asked, month };
   const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonth, i - 23));
   const [options, rows, sums, monthRows] = await Promise.all([
     getEntryOptions(userId),
@@ -29,31 +32,37 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
     filters.flow ? listTransactions(userId, { ...filters, flow: undefined }, 1000) : null,
   ]);
   const all = monthRows ?? rows;
-  const moneyIn = all.filter((r) => r.type === "income").reduce((t, r) => t + r.amountCents, 0);
+  // Same rule as the In tab: income and paybacks.
+  const moneyIn = all.filter((r) => r.type === "income" || r.type === "reimbursement").reduce((t, r) => t + r.amountCents, 0);
   const spent = all.reduce((t, r) => t + (r.type === "expense" ? r.amountCents : r.type === "reimbursement" ? -r.amountCents : 0), 0);
   const firstIdx = span.findIndex((m) => inMonth(sums, m).length > 0);
   // Keep the other filters (tab, account, category…) when the month changes.
   const keep = new URLSearchParams(Object.entries({ flow: filters.flow, account: filters.accountId, category: filters.categoryId,
-    subcategory: filters.subcategoryId, event: filters.eventId, chapter: filters.chapterId }).filter((e): e is [string, string] => !!e[1])).toString();
+    subcategory: filters.subcategoryId, event: filters.eventId, chapter: filters.chapterId, q: filters.q, scope: filters.inMonth ? "month" : undefined })
+    .filter((e): e is [string, string] => !!e[1])).toString();
+  const totals = (
+    <dl className="flex gap-6 text-sm">
+      <div><dt className="text-muted">Spending</dt><dd className="amount text-lg font-semibold tabular-nums">{formatCents(spent)}</dd></div>
+      <div><dt className="text-muted">In</dt><dd className="amount text-lg font-semibold tabular-nums text-back">+{formatCents(moneyIn)}</dd></div>
+      <div><dt className="text-muted">{filters.q ? "Results" : "Transactions"}</dt><dd className="text-lg font-semibold tabular-nums">{all.length}</dd></div>
+    </dl>
+  );
 
   return (
     <>
-      {filters.month ? (
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        {filters.month ? (
           <MonthPicker key={filters.month} month={filters.month} first={span[Math.max(0, firstIdx)]} last={thisMonth} base="/transactions"
             params={keep} totals={Object.fromEntries(span.map((m) => [m, totalSpent(inMonth(sums, m))]))} />
-          <dl className="flex gap-6 text-sm">
-            <div><dt className="text-muted">Spending</dt><dd className="amount text-lg font-semibold tabular-nums">{formatCents(spent)}</dd></div>
-            <div><dt className="text-muted">In</dt><dd className="amount text-lg font-semibold tabular-nums text-back">+{formatCents(moneyIn)}</dd></div>
-            <div><dt className="text-muted">Transactions</dt><dd className="text-lg font-semibold tabular-nums">{all.length}</dd></div>
-          </dl>
-        </div>
-      ) : (
-        <p className="mb-5 text-lg font-semibold">{rows.length} result{rows.length === 1 ? "" : "s"} for &ldquo;{filters.q}&rdquo;</p>
-      )}
-      <FilterBar filters={filters} today={today} {...options} />
+        ) : (
+          <p className="min-w-0 truncate text-lg font-semibold">&ldquo;{filters.q}&rdquo; in all months</p>
+        )}
+        {/* A search's totals are the totals of its results. */}
+        {totals}
+      </div>
+      <FilterBar filters={filters} month={month} today={today} {...options} />
       {/* key: a new filter remounts the table, which clears any ticked rows and plays its fade-in (Colby, Dec 4) */}
-      <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} today={today} />
+      <TransactionTable key={JSON.stringify(filters)} rows={rows} openId={typeof params.open === "string" ? params.open : undefined} {...options} today={today} />
     </>
   );
 }

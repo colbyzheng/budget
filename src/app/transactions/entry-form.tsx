@@ -1,7 +1,7 @@
 "use client";
-import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
-import { rankParents, type OwedExpense } from "@/lib/parents";
+import { parentChoices, type OwedExpense } from "@/lib/parents";
 import { suggestCategory, type PastEntry } from "@/lib/suggest";
 import { categoryColor } from "@/lib/category-color";
 import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
@@ -23,8 +23,10 @@ type Props = {
   today: string;
   recent?: Recent[];
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
-  editing?: { id: string; fields: Record<string, string> };
+  // `parent`: the expense it already pays back, kept as a choice even when nobody owes on it.
+  editing?: { id: string; fields: Record<string, string>; parent?: { id: string; date: string; description: string } };
   onDone?: () => void;
+  onDelete?: () => void; // edit mode: the Delete button (the phone has no row ✕)
   // The Add panel's title row; it places the Recent button (which needs this form's state) where it wants.
   header?: (recentButton: React.ReactNode) => React.ReactNode;
 };
@@ -51,7 +53,7 @@ function check(v: Record<string, string>): Record<string, string> {
   return e;
 }
 
-export function EntryForm({ accounts, categories, subcategories, owed, history, events, chapters, today, recent = [], editing, onDone, header }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, history, events, chapters, today, recent = [], editing, onDone, onDelete, header }: Props) {
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({}); // shown after a Save/Add that didn't pass
@@ -61,11 +63,23 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   // Phone quick-add (Colby, Dec 4): only amount, description, account, category until you tap More.
   const [more, setMore] = useState(!!editing); // editing shows every field
   const extra = more ? "" : "max-sm:hidden";
+  // After an Add: what was added, shown as a toast at the top of the panel for a moment.
+  const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!added) return;
+    const t = setTimeout(() => setAdded(null), 2600);
+    return () => clearTimeout(t);
+  }, [added]);
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, data) => {
     const result = editing ? await updateTransaction(editing.id, prev, data) : await createTransaction(prev, data);
-    // Only on success, so a failed save keeps what you typed. Edit closes; Add clears the per-receipt fields.
+    // Only on success, so a failed save keeps what you typed. Edit closes; Add clears the per-receipt fields,
+    // confirms at the top, and goes back to Amount for the next receipt (the panel stays open).
     if (result?.ok && editing) onDone?.();
-    else if (result?.ok) setV((old) => ({ ...old, ...Object.fromEntries(PER_RECEIPT.map((k) => [k, ""])) }));
+    else if (result?.ok) {
+      setAdded(`Added ${String(data.get("description") || "")}`.trim() + ` · ${formatCents(parseCents(String(data.get("amount"))) ?? 0)}`);
+      setV((old) => ({ ...old, ...Object.fromEntries(PER_RECEIPT.map((k) => [k, ""])) }));
+      form.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0, behavior: "smooth" });
+    }
     return result;
   }, null);
 
@@ -129,7 +143,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   const ownCents = parseCents(editing?.fields.amount ?? "") ?? 0;
   const owedNow = owed.map((p) =>
     p.id === editing?.fields.reimbursesId ? { ...p, reimbursedCents: p.reimbursedCents - ownCents } : p);
-  const parents = rankParents(owedNow, parseCents(v.amount ?? "") ?? 0);
+  const parents = parentChoices(owedNow, parseCents(v.amount ?? "") ?? 0, editing?.parent);
 
   const coversDate = (g: Group) => eventsOn([g], v.date ?? "").length > 0;
   // Groups on today's date first (with a dot), then the rest; you can pick any (a flight booked weeks early).
@@ -153,6 +167,15 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
 
   return (
     <>
+    {/* Pinned to the top of the panel (zero height, so nothing moves): the "it worked" after Add. */}
+    <div aria-live="polite" className="pointer-events-none sticky top-0 z-20 flex h-0 items-start justify-center">
+      {added && (
+        <p key={added} className="saved-toast flex max-w-[90%] items-center gap-2 truncate rounded-full bg-ink px-4 py-2 text-sm font-medium text-canvas shadow-[0_8px_24px_rgb(0_0_0/0.18)]">
+          <svg aria-hidden width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-[var(--back)]"><path d="M4.5 10.5l3.5 3.5 7.5-8" /></svg>
+          <span className="truncate">{added}</span>
+        </p>
+      )}
+    </div>
     {header?.(<RecentMenu id={`${listId}-recent`} recent={offered} meta={meta} onPick={repeat} />)}
     {/* noValidate: our own messages under each field replace the browser's "Please fill out this field" bubble. */}
     <form ref={form} noValidate onSubmit={onSubmit} className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
@@ -216,7 +239,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
           <Select {...bind("reimbursesId")} placeholder="Not linked"
             options={parents.map((p) => ({
               id: p.id,
-              name: `${p.description || "Expense"}, ${p.date} (${p.owedBy ?? "someone"} owes ${formatCents(p.remainingCents)})`,
+              name: `${p.description || "Expense"}, ${p.date}${p.remainingCents > 0 ? ` (${p.owedBy ?? "someone"} owes ${formatCents(p.remainingCents)})` : ""}`,
             }))} />
         </Field>
       )}
@@ -256,16 +279,23 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       </button>
 
       <div className="flex items-center gap-2 sm:col-span-2">
+        {onDelete && (
+          <button type="button" onClick={onDelete}
+            className="h-12 rounded-2xl px-4 font-medium text-[var(--danger)] hover:bg-[var(--danger)]/10">
+            Delete
+          </button>
+        )}
         <button type="submit" disabled={pending}
           className="h-12 flex-1 rounded-2xl bg-ink px-5 text-base font-semibold text-canvas disabled:opacity-50">
-          {pending ? "Saving…" : editing ? "Save" : amountCents ? `Add ${formatCents(amountCents)}` : "Add"}
+          {pending ? "Saving…" : editing ? "Save" : amountCents ? `Add ${formatCents(amountCents)}` : added ? "Added ✓" : "Add"}
         </button>
         <button type="button" onClick={editing ? onDone : () => { setV(blank); setErrors({}); }}
           className="h-12 rounded-2xl px-4 font-medium text-muted hover:bg-line/60 hover:text-ink">
           {editing ? "Cancel" : "Clear"}
         </button>
       </div>
-      {state && (
+      {/* A successful Add shows the toast instead; this line is for errors (and edit's "Saved."). */}
+      {state && !(state.ok && !editing) && (
         <p role="status" className={`-mt-2 text-center text-sm sm:col-span-2 ${state.ok ? "text-back" : "text-[var(--danger)]"}`}>{state.message}</p>
       )}
     </form>

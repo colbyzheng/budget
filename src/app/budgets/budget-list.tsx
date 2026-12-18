@@ -15,7 +15,7 @@ const asInput = (cents: number | null) => (cents == null ? "" : cents % 100 ? ce
 /** One row per category: name, spent / limit (type to change, clear to remove), then a bar and what's left. */
 export function BudgetList({ month, categories }: { month: string; categories: Row[] }) {
   return (
-    <ul className={`${card} divide-y divide-line !py-1`} aria-label={`${month} budgets`}>
+    <ul className={`${card} grid !py-1 lg:grid-cols-2 lg:gap-x-12`} aria-label={`${month} budgets`}>
       {categories.map((c) => <BudgetRow key={`${c.id}-${c.limitCents}`} row={c} />)}
     </ul>
   );
@@ -33,7 +33,8 @@ function BudgetRow({ row }: { row: Row }) {
     });
   };
   return (
-    <li className="py-3">
+    // A line above every row but the first (both first rows in two columns).
+    <li className="border-t border-line py-3 first:border-t-0 lg:[&:nth-child(2)]:border-t-0">
       <div className="flex items-center gap-3">
         <span className="flex min-w-0 flex-1 items-center gap-2.5 font-medium">
           <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: categoryColor(row.name) }} />

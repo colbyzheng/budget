@@ -1,10 +1,14 @@
 // Subscription spotting (Dec 18). Colby's rule: the same description, nearly the same amount (within $1),
 // about a month apart (25–35 days), at least 3 times in a row. Plus his override: you can add one it
 // missed, or remove one it got wrong (a pin), by its description.
+import { todayLocal } from "./dates";
 
 export type Charge = { date: string; description: string; cents: number };
 export type Pin = { key: string; keep: boolean }; // keep: true = always a subscription, false = never
-export type Subscription = { key: string; name: string; cents: number; last: string; next: string; count: number; pinned: boolean };
+/** due: the next charge is today or up to a few days past (banks post late); late: well past with no new charge. */
+export type SubStatus = "upcoming" | "due" | "late";
+export type Subscription = { key: string; name: string; cents: number; last: string; next: string; status: SubStatus; count: number; pinned: boolean };
+const GRACE_DAYS = 3;
 
 /** "SPOTIFY USA 877-..." and "Spotify" group together: lower case, letters only, first word or two. */
 export const subKey = (d: string) => d.toLowerCase().replace(/[^a-z ]/g, " ").trim().split(/\s+/).slice(0, 2).join(" ");
@@ -27,7 +31,11 @@ function monthlyRun(list: Charge[]): number {
   return run;
 }
 
-export function findSubscriptions(charges: Charge[], pins: Pin[] = []): Subscription[] {
+/** "next" stays the date it was expected until a new charge arrives; only that rolls it forward. */
+const statusOf = (next: string, today: string): SubStatus =>
+  next > today ? "upcoming" : gap(next, today) <= GRACE_DAYS ? "due" : "late";
+
+export function findSubscriptions(charges: Charge[], pins: Pin[] = [], today = todayLocal()): Subscription[] {
   const groups = Map.groupBy(charges.filter((c) => subKey(c.description)), (c) => subKey(c.description));
   const pin = new Map(pins.map((p) => [p.key, p.keep]));
   const out: Subscription[] = [];
@@ -36,7 +44,8 @@ export function findSubscriptions(charges: Charge[], pins: Pin[] = []): Subscrip
     const run = monthlyRun(list);
     if (pin.get(key) === false || (run < 3 && pin.get(key) !== true)) continue;
     const last = list.at(-1)!;
-    out.push({ key, name: last.description, cents: last.cents, last: last.date, next: plusMonth(last.date), count: run, pinned: pin.has(key) });
+    const next = plusMonth(last.date);
+    out.push({ key, name: last.description, cents: last.cents, last: last.date, next, status: statusOf(next, today), count: run, pinned: pin.has(key) });
   }
   return out.sort((a, b) => a.next.localeCompare(b.next));
 }

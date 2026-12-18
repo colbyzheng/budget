@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, ilike, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, categoryRule, moneyAccount, subscriptionPin, transaction, txnGroup } from "./schema";
 import { accountBalance } from "@/lib/balance";
@@ -17,6 +18,17 @@ export async function setSettled(userId: string, id: string, settled: boolean) {
   const r = await db.update(transaction).set({ settledAt: settled ? new Date() : null, updatedAt: new Date() })
     .where(and(eq(transaction.userId, userId), eq(transaction.id, id))).returning({ id: transaction.id });
   return r.length === 1;
+}
+
+/** Settle up's history: every payback linked to an expense, with that expense, newest payback first. */
+export async function paidBack(userId: string) {
+  const parent = alias(transaction, "parent"); // the expense it pays back: the same table, joined to itself
+  return db.select({ id: transaction.id, date: transaction.date, description: transaction.description, cents: transaction.amountCents,
+      expenseId: parent.id, expense: parent.description, owedBy: parent.owedBy })
+    .from(transaction)
+    .innerJoin(parent, eq(parent.id, transaction.reimbursesId))
+    .where(and(eq(transaction.userId, userId), eq(parent.userId, userId), isNotNull(transaction.reimbursesId)))
+    .orderBy(desc(transaction.date), desc(transaction.createdAt));
 }
 
 export const listRules = (userId: string) =>

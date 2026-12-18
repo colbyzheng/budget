@@ -2,43 +2,46 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { categoryColor } from "@/lib/category-color";
-import { FLOWS, recentMonths, type Filters, type Flow } from "@/lib/filters";
+import { FLOWS, recentMonths, UNCATEGORIZED, type Filters, type Flow } from "@/lib/filters";
 import { TXN_TYPES } from "@/lib/txn-input";
 import { Icon } from "../ui-icon";
 
 type Opt = { id: string; name: string };
-type Props = { filters: Filters; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[]; events: Opt[]; chapters: Opt[] };
+// `month`: the month on screen, kept in the address even while a search looks through all months.
+type Props = { filters: Filters; month: string; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[]; events: Opt[]; chapters: Opt[] };
 type Key = "month" | "account" | "type" | "category" | "subcategory" | "event" | "chapter";
 
 /** Linear-style filters (Dec 15): each one reads as a sentence chip, "Category is Food". Click the value to
  *  change it, ✕ to drop it, "Filter" (or press F) to add one. Everything lives in the address, as before. */
-export function FilterBar({ filters, today, accounts, categories, subcategories, events, chapters }: Props) {
+export function FilterBar({ filters, month, today, accounts, categories, subcategories, events, chapters }: Props) {
   const router = useRouter();
   const menu = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState<Key | null>(null); // second step of the menu: picking a value
 
   const values: Record<Key, string | undefined> = {
-    month: filters.month, account: filters.accountId, type: filters.type,
+    month, account: filters.accountId, type: filters.type,
     category: filters.categoryId, subcategory: filters.subcategoryId, event: filters.eventId, chapter: filters.chapterId,
   };
   const choices: Record<Key, Opt[]> = {
     month: recentMonths(today),
     account: accounts,
     type: TXN_TYPES.map((t) => ({ id: t, name: t[0].toUpperCase() + t.slice(1) })),
-    category: categories,
+    category: [...categories, UNCATEGORIZED], // "none": rows with no category (Home's Uncategorized links here)
     subcategory: subcategories.filter((s) => s.categoryId === filters.categoryId),
     event: events,
     chapter: chapters,
   };
   const LABEL: Record<Key, string> = { month: "Month", account: "Account", type: "Type", category: "Category", subcategory: "Subcategory", event: "Event", chapter: "Chapter" };
 
-  /** Change one filter and reload the list. A new category drops the old subcategory (it belonged to the old one). */
-  const go = (key: Key | "q" | "flow", value?: string) => {
-    const p = new URLSearchParams(Object.entries({ ...values, q: filters.q, flow: filters.flow }).filter((e): e is [string, string] => !!e[1]));
+  /** Change one filter and reload the list. A new category drops the old subcategory (it belonged to the old one).
+   *  Typing a search replaces the history entry instead of adding one per keystroke. */
+  const go = (key: Key | "q" | "flow" | "scope", value?: string) => {
+    const p = new URLSearchParams(Object.entries({ ...values, q: filters.q, flow: filters.flow, scope: filters.inMonth ? "month" : undefined })
+      .filter((e): e is [string, string] => !!e[1]));
     if (value) p.set(key, value); else p.delete(key);
     if (key === "category") p.delete("subcategory");
-    if (key === "q" && value) p.delete("month"); // a search looks through every month
-    router.push(`/transactions${p.size ? `?${p}` : ""}`);
+    const url = `/transactions${p.size ? `?${p}` : ""}`;
+    if (key === "q") router.replace(url, { scroll: false }); else router.push(url);
   };
 
   // F opens the filter menu (Linear's shortcut), / jumps to search, unless you're typing.
@@ -140,7 +143,8 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
         ))}
       </div>
 
-      <SearchBox value={filters.q} onSearch={(q) => go("q", q)} />
+      <SearchBox value={filters.q} inMonth={!!filters.inMonth} onSearch={(q) => go("q", q)}
+        onScope={() => go("scope", filters.inMonth ? undefined : "month")} />
       {(active.length > 0 || filters.q || filters.flow) && (
         <button type="button" onClick={() => router.push("/transactions")} className="h-9 rounded-full px-3 text-sm text-muted hover:text-ink">
           Clear
@@ -150,16 +154,26 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
   );
 }
 
-/** Description search: runs when you press Enter or leave the box. */
-function SearchBox({ value, onSearch }: { value?: string; onSearch: (q: string) => void }) {
+const SEARCH_WAIT_MS = 250;
+
+/** Description search, as you type (a short pause first, so each keystroke isn't a page load; Enter runs it now).
+ *  The scope button inside the box limits it to the month on screen or opens it to every month. */
+function SearchBox({ value, inMonth, onSearch, onScope }: { value?: string; inMonth: boolean; onSearch: (q: string) => void; onScope: () => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const run = (q: string) => { clearTimeout(timer.current); if (q !== (value ?? "")) onSearch(q); };
   return (
-    <label className="ml-auto flex h-9 min-w-40 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)] sm:max-w-64">
+    <label className="ml-auto flex h-9 min-w-40 flex-1 items-center gap-2 rounded-full bg-surface pl-3 pr-1 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)] sm:max-w-80">
       <Icon size={14} d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" />
-      <input id="txn-search" type="search" placeholder="Search all months" defaultValue={value} aria-label="Search all months"
-        className="w-full bg-transparent outline-none placeholder:text-muted"
+      <input id="txn-search" type="search" placeholder="Search" defaultValue={value} aria-label="Search descriptions"
+        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
         aria-keyshortcuts="/"
-        onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())}
-        onBlur={(e) => e.currentTarget.value.trim() !== (value ?? "") && onSearch(e.currentTarget.value.trim())} />
+        onChange={(e) => { const q = e.currentTarget.value.trim(); clearTimeout(timer.current); timer.current = setTimeout(() => run(q), SEARCH_WAIT_MS); }}
+        onKeyDown={(e) => e.key === "Enter" && run(e.currentTarget.value.trim())} />
+      <button type="button" aria-pressed={inMonth} onClick={onScope} title="Where to search"
+        className="pressable tap h-7 shrink-0 rounded-full bg-line/60 px-2.5 text-xs font-medium text-muted transition-colors hover:bg-line hover:text-ink aria-pressed:bg-ink aria-pressed:text-canvas">
+        {inMonth ? "This month" : "All months"}
+      </button>
     </label>
   );
 }

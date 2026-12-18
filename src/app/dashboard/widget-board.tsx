@@ -9,6 +9,22 @@ import { Icon } from "../ui-icon";
 
 // Wide screens get 6 columns: a third (s), half (m) or all (l). Tablets 2, phones 1.
 const SPAN: Record<Size, string> = { s: "xl:col-span-2", m: "xl:col-span-3", l: "md:col-span-2 xl:col-span-6" };
+const COLS = { md: { s: 1, m: 1, l: 2 }, xl: { s: 2, m: 3, l: 6 } } as const;
+const MD = ["", "md:col-span-1", "md:col-span-2"];
+const XL = ["", "", "xl:col-span-2", "xl:col-span-3", "xl:col-span-4", "xl:col-span-5", "xl:col-span-6"];
+
+/** Column spans with no holes: a tile that ends a row early (the next one doesn't fit, or it's the last) stretches
+ *  to the row's end, so a lone half-width tile never leaves an empty half beside it (UI review, Dec 18). */
+function filled(layout: Layout, cols: 2 | 6, size: Record<Size, number>): number[] {
+  const spans = layout.map((w) => size[w.size]);
+  let used = 0;
+  spans.forEach((n, i) => {
+    used += n;
+    const next = spans[i + 1];
+    if (next == null || used + next > cols) { spans[i] += cols - used; used = 0; }
+  });
+  return spans;
+}
 const SIZE_NAME: Record<Size, string> = { s: "Small", m: "Medium", l: "Large" };
 const grid = "grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-6";
 
@@ -39,11 +55,12 @@ export function WidgetBoard({ layout: saved, widgets }: { layout: Layout; widget
   const cancel = () => { setLayout(saved); setEditing(false); setError(""); };
 
   const bar = "pressable h-9 rounded-full px-4 text-sm font-medium";
-  if (!editing)
+  if (!editing) {
+    const md = filled(layout, 2, COLS.md), xl = filled(layout, 6, COLS.xl);
     return (
       <div>
         <div className={grid}>
-          {layout.map((w) => <div key={w.id} className={`min-w-0 [&>*]:h-full ${SPAN[w.size]}`}>{widgets[w.id]}</div>)}
+          {layout.map((w, i) => <div key={w.id} className={`min-w-0 [&>*]:h-full ${MD[md[i]]} ${XL[xl[i]]}`}>{widgets[w.id]}</div>)}
         </div>
         <div className="mt-8 flex justify-center">
           <button type="button" onClick={() => setEditing(true)} className={`${bar} flex items-center gap-2 bg-surface/85 text-muted shadow-sm backdrop-blur hover:bg-surface hover:text-ink`}>
@@ -52,6 +69,7 @@ export function WidgetBoard({ layout: saved, widgets }: { layout: Layout; widget
         </div>
       </div>
     );
+  }
 
   return (
     <div>

@@ -3,9 +3,10 @@ import { Suspense } from "react";
 import { yearHighlights, yearIncome } from "@/db/features";
 import { listGroups } from "@/db/groups";
 import { spendingSums } from "@/db/queries";
-import { categoryColor } from "@/lib/category-color";
+import { categoryColor, categoryRank } from "@/lib/category-color";
 import { todayLocal } from "@/lib/dates";
-import { formatCents } from "@/lib/money";
+import { categoryHref } from "@/lib/filters";
+import { formatCents, formatWhole } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
 import { inMonth, spendingBy, totalSpent } from "@/lib/spending";
 import { card, cardTitle, monthName, splitCents } from "../dashboard/ui";
@@ -27,7 +28,15 @@ async function Year({ searchParams }: PageProps<"/year">) {
   const spent = totalSpent(sums);
   const cats = spendingBy(sums, "category").filter((c) => c.spentCents > 0).sort((a, b) => b.spentCents - a.spentCents);
   const back = cats.reduce((t, c) => t + c.reimbursedCents, 0);
-  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).map((m) => ({ m, cents: totalSpent(inMonth(sums, m)) }));
+  // Each month's bar is stacked in category colours, in the same order as Home's month bars.
+  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).map((m) => {
+    const parts = spendingBy(inMonth(sums, m), "category").filter((c) => c.spentCents > 0).sort((a, b) => categoryRank(a.name) - categoryRank(b.name));
+    return { m, cents: totalSpent(inMonth(sums, m)), parts, stacked: parts.reduce((t, c) => t + c.spentCents, 0) };
+  });
+  const tallest = Math.max(1, ...months.map((m) => m.stacked));
+  // Every category when they fit; past 8, the top 7 and the rest summed, so the list still adds up to Spent.
+  const rest = cats.slice(7);
+  const where = cats.length <= 8 ? cats : [...cats.slice(0, 7), { id: "", name: "Everything else", spentCents: rest.reduce((t, c) => t + c.spentCents, 0) }];
   const active = months.filter((m) => m.cents > 0);
   const top = active.reduce((a, b) => (b.cents > a.cents ? b : a), active[0] ?? { m: `${year}-01`, cents: 0 });
   const yearEvents = events.filter((e) => e.startDate.startsWith(year) && e.spentCents > 0).sort((a, b) => b.spentCents - a.spentCents);
@@ -57,14 +66,20 @@ async function Year({ searchParams }: PageProps<"/year">) {
         </dl>
       </section>
 
-      <section className={`${card} mt-10`}>
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
+      <section className={`${card} flex flex-col lg:col-span-2`}>
         <h2 className={cardTitle}>Month by month</h2>
-        <div className="mt-6 grid h-44 grid-cols-12 items-end gap-1.5 sm:gap-3">
-          {months.map(({ m, cents: c }) => (
+        {/* Fills the card's height beside "Where it went" on desktop. */}
+        <div className="mt-6 grid h-44 grid-cols-12 items-end gap-1.5 sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
+          {months.map(({ m, cents: c, parts, stacked }) => (
             <Link key={m} href={`/?month=${m}`} className="group flex h-full flex-col justify-end gap-2 text-center" aria-label={`${monthName(m)}: ${formatCents(c)}`}>
-              {m === top.m && c > 0 && <span className="amount text-[11px] font-semibold tabular-nums max-sm:hidden">{formatCents(c).slice(0, -3)}</span>}
-              <span className={`slide block w-full rounded-md transition-colors ${m === top.m ? "bg-ink" : "bg-line group-hover:bg-muted/60"}`}
-                style={{ height: `${(c / Math.max(1, top.cents)) * 100}%`, minHeight: c > 0 ? 4 : 0 }} />
+              {m === top.m && c > 0 && <span className="amount text-[11px] font-semibold tabular-nums max-sm:hidden">{formatWhole(c)}</span>}
+              {/* The biggest month in full colour; the rest softer until hovered. */}
+              <span className={`slide flex w-full flex-col-reverse overflow-hidden rounded-md ${m === top.m ? "" : "opacity-55 group-hover:opacity-100"}`}
+                style={{ height: `${(stacked / tallest) * 100}%`, minHeight: stacked > 0 ? 4 : 0 }}
+                title={parts.map((p) => `${p.name} ${formatCents(p.spentCents)}`).join("\n")}>
+                {parts.map((p) => <span key={p.id} className="block border-t border-surface first:border-t-0" style={{ height: `${(p.spentCents / stacked) * 100}%`, background: categoryColor(p.name) }} />)}
+              </span>
               <span className="text-[11px] text-muted">{monthName(m, true).slice(0, 1)}<span className="max-sm:hidden">{monthName(m, true).slice(1)}</span></span>
             </Link>
           ))}
@@ -72,23 +87,27 @@ async function Year({ searchParams }: PageProps<"/year">) {
         {top.cents > 0 && <p className="mt-4 text-sm text-muted">Biggest month: <span className="font-medium text-ink">{monthName(top.m)}</span>, <span className="amount">{formatCents(top.cents)}</span></p>}
       </section>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section className={card}>
           <h2 className={cardTitle}>Where it went</h2>
           <ol className="mt-4 space-y-3">
-            {cats.slice(0, 7).map((c) => (
-              <li key={c.id}>
-                <Link href={`/categories/${c.id}`} className="block">
+            {where.map((c) => {
+              const body = (
+                <>
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="flex items-center gap-2 font-medium"><span aria-hidden className="size-2.5 rounded-full" style={{ background: categoryColor(c.name) }} />{c.name}</span>
                     <span className="amount tabular-nums">{formatCents(c.spentCents)} <span className="text-muted">{Math.round((c.spentCents / Math.max(1, spent)) * 100)}%</span></span>
                   </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line/70"><div className="h-full rounded-full" style={{ width: `${(c.spentCents / Math.max(1, cats[0].spentCents)) * 100}%`, background: categoryColor(c.name) }} /></div>
-                </Link>
-              </li>
-            ))}
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line/70"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (c.spentCents / Math.max(1, cats[0].spentCents)) * 100)}%`, background: categoryColor(c.name) }} /></div>
+                </>
+              );
+              // "Everything else" has no page of its own.
+              return <li key={c.id || "rest"}>{c.id ? <Link href={categoryHref(c.id)} className="block">{body}</Link> : body}</li>;
+            })}
           </ol>
         </section>
+      </div>
+
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <section className={card}>
           <h2 className={cardTitle}>Biggest purchases</h2>
           <ol className="mt-3 divide-y divide-line">
@@ -100,9 +119,10 @@ async function Year({ searchParams }: PageProps<"/year">) {
               </li>
             ))}
           </ol>
+        </section>
           {yearEvents.length > 0 && (
-            <>
-              <h2 className={`${cardTitle} mt-6`}>Events</h2>
+            <section className={card}>
+              <h2 className={cardTitle}>Events</h2>
               <ul className="mt-3 divide-y divide-line">
                 {yearEvents.slice(0, 5).map((e) => (
                   <li key={e.id}><Link href={`/events/${e.id}`} className="flex items-baseline gap-3 py-2.5 text-sm hover:text-ink">
@@ -111,9 +131,8 @@ async function Year({ searchParams }: PageProps<"/year">) {
                   </Link></li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
-        </section>
       </div>
     </>
   );
@@ -121,7 +140,7 @@ async function Year({ searchParams }: PageProps<"/year">) {
 
 export default function YearPage(props: PageProps<"/year">) {
   return (
-    <main className="mx-auto w-full max-w-[72rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+    <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-line/50" />}><Year {...props} /></Suspense>
     </main>
   );

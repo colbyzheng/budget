@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { DeletedTxn, TableRow } from "@/db/queries";
 import { categoryColor } from "@/lib/category-color";
 import { formatCents, signedAmount } from "@/lib/money";
@@ -24,12 +24,25 @@ const spent = (r: TableRow) => (r.type === "expense" ? r.amountCents : r.type ==
 /** Days with pinned headers (Dec 18). Click a field to edit it in place (Enter/blur saves, Escape cancels), or
  *  open the row for every field. Every save goes through the same checks as the entry form. */
 // Everything the entry form needs (for the open row), plus the rows.
-type Props = { rows: TableRow[] } & Omit<React.ComponentProps<typeof EntryForm>, "editing" | "onDone">;
+// `openId` (?open= in the address, e.g. from ⌘K): open that row when the table loads.
+type Props = { rows: TableRow[]; openId?: string } & Omit<React.ComponentProps<typeof EntryForm>, "editing" | "onDone" | "onDelete">;
 
-export function TransactionTable({ rows, ...formProps }: Props) {
+const PANEL_MS = 300; // the side panel's slide, same as the list's width change
+/** The edit form's starting point for a row, including what it pays back (kept as a choice in "Pays back"). */
+const editingOf = (r: TableRow) => ({
+  id: r.id, fields: toFields(r),
+  parent: r.reimbursesId && r.parentDate ? { id: r.reimbursesId, date: r.parentDate, description: r.parentDescription ?? "" } : undefined,
+});
+
+export function TransactionTable({ rows, openId, ...formProps }: Props) {
   const { accounts, categories, subcategories } = formProps;
   const [open, setOpen] = useState<TableRow | null>(null); // the row open in the side panel (or sheet)
   const [sheet, setSheet] = useState(false); // phone: the open row shows as a sheet instead
+  // In = shown. The panel (and the sheet) stay mounted while `in` is false, so they can animate out first.
+  const [panelIn, setPanelIn] = useState(false);
+  const [sheetIn, setSheetIn] = useState(false);
+  const [leaving, setLeaving] = useState<Set<string>>(new Set()); // deleted rows, collapsing
+  const [cooldown, setCooldown] = useState(false); // row ✕s ignore clicks for a moment after a delete
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
   const [status, setStatus] = useState<ActionState>(null);
   const [pending, startTransition] = useTransition();
@@ -38,12 +51,19 @@ export function TransactionTable({ rows, ...formProps }: Props) {
   // Delete right away; keep what was deleted so Undo can put it back, links included (Colby, Dec 4).
   const [undo, setUndo] = useState<{ d: DeletedTxn; label: string } | null>(null);
 
+  const unleave = (id: string) => setLeaving((old) => { const next = new Set(old); next.delete(id); return next; });
+  /** The row collapses (real height, not a jump), and the ✕s rest for a moment so the next row's ✕,
+   *  which slides up under the cursor, can't be hit by a double-click (customer test, Dec 18). */
   function remove(row: TableRow) {
     setSelected((old) => new Set([...old].filter((x) => x !== row.id)));
+    setLeaving((old) => new Set(old).add(row.id));
+    setCooldown(true);
+    setTimeout(() => setCooldown(false), 700);
     startTransition(async () => {
       const result = await deleteTransaction(row.id);
       setStatus(result.ok ? null : result); // success shows the Undo bar instead
       if (result.undo) setUndo({ d: result.undo, label: row.description || row.type });
+      else unleave(row.id);
     });
   }
   // The Undo bar goes away by itself after 8 seconds.
@@ -54,6 +74,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
   }, [undo]);
   function restore(d: DeletedTxn) {
     setUndo(null);
+    unleave(d.row.id);
     startTransition(async () => setStatus(await undoDelete(d)));
   }
 
@@ -109,7 +130,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
     const current = toFields(row)[field] ?? "";
     const done = (v: string) => save(row, field, v);
     return (
-      <span className={`min-w-0 ${className}`}>
+      <span data-cell-edit className={`min-w-0 ${className}`}>
         {Array.isArray(kind) ? (
           <select autoFocus defaultValue={current} className={cellInput}
             onChange={(e) => done(e.target.value)} onBlur={() => setEditing(null)}>
@@ -129,15 +150,51 @@ export function TransactionTable({ rows, ...formProps }: Props) {
   }
 
   // Desktop opens the row beside the list (Mercury); a phone opens it as a sheet.
-  const openRow = (r: TableRow) => { setOpen(r); setSheet(!matchMedia("(min-width: 1280px)").matches); };
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const openRow = (r: TableRow) => {
+    clearTimeout(closeTimer.current);
+    const phone = !matchMedia("(min-width: 1280px)").matches;
+    setOpen(r);
+    setSheet(phone);
+    if (phone) setSheetIn(true);
+    else requestAnimationFrame(() => setPanelIn(true)); // a frame at width 0 first, so the slide has a start
+  };
+  /** Slide the panel out, then drop it. The sheet animates itself and calls back (Modal onClose). */
+  const close = () => {
+    if (sheet) return setSheetIn(false);
+    setPanelIn(false);
+    closeTimer.current = setTimeout(() => setOpen(null), PANEL_MS);
+  };
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close; });
+  const deleteOpen = () => { if (open) { close(); remove(open); } };
 
-  if (rows.length === 0)
-    return <p className="rounded-2xl border border-line bg-surface p-10 text-center text-muted">No transactions here.</p>;
-  const days = Map.groupBy(rows, (r) => r.date);
-  const cols = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[1.5rem_minmax(0,1fr)_9rem_9rem_7rem_4.5rem]";
-  return (
-    <div className={`grid items-start gap-6 ${open && !sheet ? "xl:grid-cols-[minmax(0,1fr)_28rem]" : ""}`}>
-      <div className="min-w-0">
+  // Escape closes the side panel (the sheet is a dialog and does its own), unless a cell edit or a pop-up has it.
+  const panelShown = !!open && !sheet;
+  useEffect(() => {
+    if (!panelShown) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open], :popover-open")) return;
+      if ((e.target as HTMLElement).closest?.("[data-cell-edit]")) return;
+      closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelShown]);
+
+  // ?open=<id>: open that row, bring it into view, and tidy the address (so a refresh doesn't reopen it).
+  useEffect(() => {
+    const r = openId && rows.find((x) => x.id === openId);
+    if (!r) return;
+    openRow(r); // eslint-disable-line react-hooks/set-state-in-effect -- reading the URL once on load
+    requestAnimationFrame(() => document.getElementById(`row-${r.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    const url = new URL(window.location.href);
+    url.searchParams.delete("open");
+    window.history.replaceState(null, "", url);
+  }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps -- per new ?open= (⌘K from this same month doesn't remount)
+
+  // Bulk bar and Undo float over the page; kept when the list is empty, so deleting the last row still offers Undo.
+  const floating = (
         <div className={dock}>
         {selected.size > 0 && (
           <BulkBar count={selected.size} accounts={accounts} categories={categories} subcategories={subcategories}
@@ -150,6 +207,17 @@ export function TransactionTable({ rows, ...formProps }: Props) {
           </div>
         )}
         </div>
+  );
+  if (rows.length === 0)
+    return <>{floating}<p className="rounded-2xl border border-line bg-surface p-10 text-center text-muted">No transactions here.</p></>;
+  const days = Map.groupBy(rows, (r) => r.date);
+  const cols = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[1.5rem_minmax(0,1fr)_9rem_9rem_7rem_4.5rem]";
+  return (
+    // The panel's column grows from 0 while the panel slides in from the right, so the list narrows smoothly.
+    <div className="grid items-start xl:grid-cols-[minmax(0,1fr)_var(--panel-w)] xl:transition-[grid-template-columns] xl:duration-300 xl:ease-[var(--ease-sheet)]"
+      style={{ "--panel-w": panelIn && !sheet ? "29.5rem" : "0rem" } as React.CSSProperties}>
+      <div className="min-w-0">
+        {floating}
         <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-back" : "text-[var(--danger)]"}`}>
           {pending ? "Saving…" : status?.message}
         </p>
@@ -172,7 +240,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
                   const transfer = r.type === "transfer";
                   const on = open?.id === r.id;
                   return (
-                    <div key={r.id} className={`group ${cols} border-b border-line/40 px-4 py-1.5 last:border-b-0 ${on ? "bg-line/50" : selected.has(r.id) ? "bg-canvas" : "hover:bg-canvas/50"}`}>
+                    <div key={r.id} id={`row-${r.id}`} className={`group ${cols} border-b border-line/40 px-4 py-1.5 last:border-b-0 ${leaving.has(r.id) ? "row-out" : ""} ${on ? "bg-line/50" : selected.has(r.id) ? "bg-canvas" : "hover:bg-canvas/50"}`}>
                       <span className="max-sm:hidden">{check([r.id], "Select row")}</span>
                       {/* Phone: one tap opens the row; the account and category sit under the name. */}
                       <button type="button" onClick={() => openRow(r)} className="min-w-0 py-1.5 text-left sm:hidden">
@@ -189,7 +257,7 @@ export function TransactionTable({ rows, ...formProps }: Props) {
                         <span className="max-sm:hidden">{cell(r, "amount", signedAmount(r.type, r.amountCents).replace("−", ""), "amount")}</span>
                       </span>
                       {/* Row actions show on hover with a mouse. */}
-                      <span className="whitespace-nowrap text-right max-sm:hidden [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">
+                      <span className={`whitespace-nowrap text-right max-sm:hidden ${cooldown ? "pointer-events-none" : ""} [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100`}>
                         <button type="button" aria-label="Open" onClick={() => openRow(r)}
                           className="tap inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
                           <Icon size={16} d="M5 10h.01M10 10h.01M15 10h.01" />
@@ -208,25 +276,28 @@ export function TransactionTable({ rows, ...formProps }: Props) {
         </div>
       </div>
       {open && !sheet && (
-        <aside className="sticky top-4 max-xl:hidden">
+        <aside className="sticky top-4 overflow-x-clip max-xl:hidden">
+          <div className={`w-[29.5rem] pl-6 transition-[translate,opacity] duration-300 ease-[var(--ease-sheet)] ${panelIn ? "" : "translate-x-full opacity-0"}`}>
           <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 [scrollbar-width:thin]">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{shortDate(open.date)}</h2>
-              <button type="button" aria-label="Close" onClick={() => setOpen(null)}
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="min-w-0 truncate text-lg font-semibold">{open.description || shortDate(open.date)}</h2>
+              <button type="button" aria-label="Close" onClick={close}
                 className="-mr-2 flex size-9 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
                 <Icon d="M5 5l10 10M15 5L5 15" size={16} />
               </button>
             </div>
             {/* key: another row cross-fades in with its own fields. */}
             <div key={open.id} className="swap-in">
-              <EntryForm {...formProps} editing={{ id: open.id, fields: toFields(open) }} onDone={() => setOpen(null)} />
+              <EntryForm {...formProps} editing={editingOf(open)} onDone={close} onDelete={deleteOpen} />
             </div>
+          </div>
           </div>
         </aside>
       )}
       {open && sheet && (
-        <Modal onClose={() => setOpen(null)}>
-          <EntryForm {...formProps} editing={{ id: open.id, fields: toFields(open) }} onDone={() => setOpen(null)} />
+        <Modal open={sheetIn} onClose={() => { setSheetIn(false); setOpen(null); }}>
+          <h2 className="mb-3 truncate text-lg font-semibold">{open.description || shortDate(open.date)}</h2>
+          <EntryForm {...formProps} editing={editingOf(open)} onDone={close} onDelete={deleteOpen} />
         </Modal>
       )}
     </div>

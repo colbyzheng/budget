@@ -44,7 +44,7 @@ export function Importer({ accounts, categories }: { accounts: Opt[]; categories
   return (
     <>
       <section className={`${card} flex flex-wrap items-end gap-3`}>
-        <label className="flex min-w-48 flex-1 flex-col gap-1.5 text-[13px] font-medium text-muted">Account
+        <label className="flex min-w-48 flex-1 flex-col gap-1.5 text-[13px] font-medium text-muted sm:max-w-sm">Account
           <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setRows(null); }} className={`${field} has-[option[value='']:checked]:text-muted`}>
             <option value="" disabled>Choose account</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

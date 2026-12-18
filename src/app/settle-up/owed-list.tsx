@@ -20,7 +20,7 @@ export function OwedList({ people }: { people: { name: string; left: number; ite
   }, [undo]);
   const mark = (it: Item) => start(async () => { hide(it.id); if (await settle(it.id, true)) setUndo(it); });
   return (
-    <div className="mt-8 grid gap-4 md:grid-cols-2">
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-3">
       {people.map((p) => {
         const items = p.items.filter((i) => !hidden.has(i.id));
         if (!items.length) return null;

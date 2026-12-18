@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { budgetRows } from "@/db/budgets";
 import { spendingSums } from "@/db/queries";
@@ -15,7 +16,8 @@ import { Donut } from "./dashboard/donut";
 import { MonthBars } from "./dashboard/month-bars";
 import { MonthOverview } from "./dashboard/month-overview";
 import { PaceChart, type Comparison } from "./dashboard/pace-chart";
-import { monthName } from "./dashboard/ui";
+import { BANNER_COOKIE, listed, monthName } from "./dashboard/ui";
+import { Switcher } from "./dashboard/switcher";
 import { Weekday } from "./dashboard/weekday";
 import { EventsWidget } from "./dashboard/events-widget";
 import { WidgetBoard } from "./dashboard/widget-board";
@@ -36,13 +38,16 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonthNow, i - 23)); // the month picker's range
 
   // One query covers the two years; everything below is cut from it.
-  const [all, settings, events, budgets] = await Promise.all([
+  const [all, settings, events, budgets, jar] = await Promise.all([
     spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonthNow)[1]),
     getSettings(userId),
     listGroups(userId, "event"),
     budgetRows(userId, month),
+    cookies(),
   ]);
-  const accounts = spendingBy(inMonth(all, month), "account");
+  // Chips keep one order across months (most used over the two years first), so each stays where your thumb expects it.
+  const rank = spendingBy(all, "account").map((a) => a.id);
+  const accounts = spendingBy(inMonth(all, month), "account").sort((a, b) => rank.indexOf(a.id) - rank.indexOf(b.id));
   const accountId = one(params.account);
   const picked = accountId && all.some((s) => s.accountId === accountId) ? accountId : undefined;
   const sums = picked ? all.filter((s) => s.accountId === picked) : all; // an account chip narrows every view below
@@ -64,9 +69,11 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const categories = spendingBy(inMonth(sums, month), "category");
   const monthEnd = day ? today : `${month}-${daysIn(month)}`; // last day counted for "by day of the week"
   const months = span.slice(Math.max(first, 0));
+  // Room for the longest category list of any month, so switching months or accounts never changes the page height.
+  const rows = Math.max(1, ...span.map((m) => listed(spendingBy(inMonth(all, m), "category")).length));
   const widgets = {
     overview: (
-      <MonthOverview month={month} today={day} accountId={picked} categories={categories}
+      <MonthOverview month={month} today={day} accountId={picked} categories={categories} rows={rows}
         limits={picked ? undefined : Object.fromEntries(limitsFor(budgets, month))}
         last={{ month: lastMonth, total: lastDays.at(-1) ?? 0, byToday: day ? lastDays[Math.min(day, lastDays.length) - 1] : null }} />
     ),
@@ -76,7 +83,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         cents, categories: spendingBy(sums.filter((s) => s.date === `${month}-${String(i + 1).padStart(2, "0")}`), "category"),
       }))} />
     ),
-    donut: <Donut categories={categories} />,
+    donut: <Donut categories={categories} rows={rows} />,
     weekday: <Weekday averages={weekdayAverages(sums, `${addMonths(month, -2)}-01`, monthEnd)} />,
     months: (
       <MonthBars month={month} accountId={picked} months={months.map((m) => {
@@ -88,19 +95,20 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   };
 
   return (
-    <>
-      {/* The warning is about this month across every account, so it ignores the chip and only shows on this month. */}
-      {month === thisMonthNow && <SpendBanner totalCents={totalSpent(inMonth(all, month))} today={today} />}
+    <Switcher>
+      {/* The warning is about this month across every account, so it ignores the chip and the month picked: it stays put
+          while you look back at other months (no 78px jump), until × closes it for the day. */}
+      {jar.get(BANNER_COOKIE)?.value !== today && <SpendBanner totalCents={totalSpent(inMonth(all, thisMonthNow))} today={today} />}
       {/* key: a new month resets the year grid to that month's year */}
       <MonthPicker key={month} month={month} first={months[0] ?? month} last={thisMonthNow} accountId={picked}
         totals={Object.fromEntries(span.map((m) => [m, totalSpent(inMonth(sums, m))]))} />
       <div className="mt-3">
         <AccountChips month={month} accounts={accounts} accountId={picked} allCents={totalSpent(inMonth(all, month))} />
       </div>
-      <div className="mt-8">
+      <div className="switch-dim mt-8">
         <WidgetBoard layout={parseLayout(settings?.homeLayout) ?? DEFAULT_LAYOUT} widgets={widgets} />
       </div>
-    </>
+    </Switcher>
   );
 }
 

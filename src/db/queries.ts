@@ -9,7 +9,7 @@ import type { PastEntry } from "@/lib/suggest";
 import type { SpendingSum } from "@/lib/spending";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
-import { monthRange, type Filters } from "@/lib/filters";
+import { monthRange, UNCATEGORIZED, type Filters } from "@/lib/filters";
 import { linkColumn, type GroupKind } from "./groups";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
@@ -92,7 +92,7 @@ function filterWhere(userId: string, f: Filters) {
     when(range, () => gte(transaction.date, range![0])),
     when(range, () => lt(transaction.date, range![1])),
     when(f.accountId, () => or(eq(transaction.accountId, f.accountId!), eq(transaction.toAccountId, f.accountId!))),
-    when(f.categoryId, () => eq(transaction.categoryId, f.categoryId!)),
+    when(f.categoryId, () => f.categoryId === UNCATEGORIZED.id ? isNull(transaction.categoryId) : eq(transaction.categoryId, f.categoryId!)),
     when(f.subcategoryId, () => eq(transaction.subcategoryId, f.subcategoryId!)),
     when(f.type, () => eq(transaction.type, f.type!)),
     // Tabs: In is income and paybacks (anything that brings money to you).
@@ -107,6 +107,7 @@ function filterWhere(userId: string, f: Filters) {
 /** Newest matching transactions: every editable field plus display names, for the table. */
 export async function listTransactions(userId: string, filters: Filters = {}, limit = 200) {
   const to = alias(moneyAccount, "to_account"); // accounts joined twice: From and To
+  const parent = alias(transaction, "parent"); // what a reimbursement pays back, for the form's "Pays back" list
   return db
     .select({
       id: transaction.id,
@@ -128,10 +129,13 @@ export async function listTransactions(userId: string, filters: Filters = {}, li
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,
+      parentDate: parent.date,
+      parentDescription: parent.description,
     })
     .from(transaction)
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .leftJoin(to, eq(to.id, transaction.toAccountId))
+    .leftJoin(parent, and(eq(parent.id, transaction.reimbursesId), eq(parent.userId, userId)))
     .leftJoin(category, eq(category.id, transaction.categoryId))
     .where(filterWhere(userId, filters))
     .orderBy(desc(transaction.date), desc(transaction.createdAt))
@@ -161,8 +165,10 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
   if (t.categoryId) checks.push(countOwned(category, userId, [t.categoryId]).then(one));
   if (t.subcategoryId) // must also belong to the chosen category (no Boba under Transport)
     checks.push(countOwned(subcategory, userId, [t.subcategoryId], eq(subcategory.categoryId, t.categoryId ?? "")).then(one));
-  if (t.reimbursesId) // parent must be this user's expense that someone owes on
-    checks.push(countOwned(transaction, userId, [t.reimbursesId], and(eq(transaction.type, "expense"), isNotNull(transaction.owedCents))).then(one));
+  // Parent must be one of this user's expenses. Not only "owed" ones: imported paybacks link to plain expenses,
+  // and requiring owed_cents made those rows fail every re-save (data check, Dec 18).
+  if (t.reimbursesId)
+    checks.push(countOwned(transaction, userId, [t.reimbursesId], eq(transaction.type, "expense")).then(one));
   // Each link must point at this user's group of the right kind.
   if (t.eventId) checks.push(countOwned(txnGroup, userId, [t.eventId], eq(txnGroup.kind, "event")).then(one));
   if (t.chapterId) checks.push(countOwned(txnGroup, userId, [t.chapterId], eq(txnGroup.kind, "chapter")).then(one));
@@ -254,20 +260,21 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
 }
 
 /** Expenses and reimbursements from `from` up to (not including) `to`, summed per day, category, account and type.
- *  One trip feeds every dashboard view. Only those two types: transfers and income never count as spending. */
+ *  One trip feeds every dashboard view. Only those two types: transfers and income never count as spending.
+ *  Rows with no category land in an "Uncategorized" bucket, so Home agrees with Transactions and the event lists. */
 export async function spendingSums(userId: string, from: string, to: string, group?: { kind: GroupKind; id: string }): Promise<SpendingSum[]> {
   const rows = await db
     .select({
       date: transaction.date,
-      categoryId: category.id,
-      category: category.name,
+      categoryId: sql<string>`coalesce(${category.id}, ${UNCATEGORIZED.id})`,
+      category: sql<string>`coalesce(${category.name}, ${UNCATEGORIZED.name})`,
       accountId: moneyAccount.id,
       account: moneyAccount.name,
       type: transaction.type,
       cents: sql<number>`sum(${transaction.amountCents})::int`,
     })
     .from(transaction)
-    .innerJoin(category, eq(category.id, transaction.categoryId))
+    .leftJoin(category, eq(category.id, transaction.categoryId))
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .where(and(
       eq(transaction.userId, userId),

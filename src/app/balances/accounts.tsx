@@ -24,6 +24,8 @@ const KIND: Record<AccountKind, string> = {
 const owes = (a: AccountView) => a.bucket === "credit";
 /** A card reads as what you owe (positive); everything else as what's in it. */
 const shownCents = (a: AccountView, c = a.cents) => (owes(a) ? -c : c);
+/** A balance typed in the last 30 days reads as current; older ones get a quiet nudge to update instead. */
+const fresh = (asOf: string | null, today: string) => !!asOf && Date.parse(today) - Date.parse(asOf) <= 30 * 864e5;
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** One tile per account, grouped Cash / Credit cards / Savings & investing. Desktop: the chosen account's panel
@@ -52,7 +54,7 @@ export function Accounts({ accounts, months, today }: { accounts: AccountView[];
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {list.map((a) => (
                   <li key={a.id}>
-                    <Tile a={a} on={a.id === openId} onPick={() => choose(a.id)} />
+                    <Tile a={a} on={a.id === openId} onPick={() => choose(a.id)} today={today} />
                   </li>
                 ))}
               </ul>
@@ -78,7 +80,7 @@ export function Accounts({ accounts, months, today }: { accounts: AccountView[];
 }
 
 /** The tile: name, kind, balance, and a faint line of the last months behind it. */
-function Tile({ a, on, onPick }: { a: AccountView; on: boolean; onPick: () => void }) {
+function Tile({ a, on, onPick, today }: { a: AccountView; on: boolean; onPick: () => void; today: string }) {
   const s = a.series.map((c) => shownCents(a, c));
   const lo = Math.min(...s), hi = Math.max(...s);
   const pts = s.map((c, i) => `${s.length < 2 ? 50 : (i / (s.length - 1)) * 100},${34 - ((c - lo) / (hi - lo || 1)) * 28}`).join(" ");
@@ -94,7 +96,7 @@ function Tile({ a, on, onPick }: { a: AccountView; on: boolean; onPick: () => vo
       <p className="amount mt-4 text-2xl font-bold tracking-tight tabular-nums">
         {shownCents(a) < 0 ? "−" : ""}{dollars}<span className="text-[0.6em] font-semibold text-muted">{cents}</span>
       </p>
-      <p className="text-xs text-muted">{owes(a) ? "owed" : a.asOf ? `as of ${day(a.asOf)}` : " "}</p>
+      <p className="text-xs text-muted">{owes(a) ? "owed" : fresh(a.asOf, today) ? `Updated ${day(a.asOf!)}` : " "}</p>
       {s.length > 1 && (
         <svg aria-hidden viewBox="0 0 100 36" preserveAspectRatio="none" className="pointer-events-none absolute bottom-3 right-4 h-9 w-24 opacity-60">
           <polyline points={pts} fill="none" stroke="var(--muted)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
@@ -107,6 +109,8 @@ function Tile({ a, on, onPick }: { a: AccountView; on: boolean; onPick: () => vo
 /** The open account: its balance (glides when you switch), its line, update-balance, and its latest activity. */
 function Detail({ a, months, today }: { a: AccountView; months: string[]; today: string }) {
   const [at, setAt] = useState<number | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const current = fresh(a.asOf, today);
   const series = a.series.map((c) => shownCents(a, c));
   const shown = useTween(at == null ? shownCents(a) : series[at], at == null ? 400 : 120);
   const [dollars, cents] = splitCents(Math.abs(shown));
@@ -120,14 +124,26 @@ function Detail({ a, months, today }: { a: AccountView; months: string[]; today:
       <p className="amount text-5xl font-bold leading-none tracking-[-0.03em] tabular-nums">
         {shown < 0 ? "−" : ""}{dollars}<span className="text-[0.45em] font-semibold text-muted">{cents}</span>
       </p>
-      <p className="mt-2 text-sm text-muted">{a.asOf ? `Matches your bank as of ${day(a.asOf)}` : "Counted from transactions"}</p>
+      {current && <p className="mt-2 text-sm text-muted">Updated {day(a.asOf!)}</p>}
 
-      {series.length > 1 && <AreaChart series={series} labels={months.map((m) => monthName(m, true))} onScrub={setAt} className="mt-5 h-32" />}
+      {/* Under the balance, where the "Updated" date sits (and clear of the + button). The form stays folded so a tap
+          can't edit by accident. Not updated in 30 days: the button carries a dot. */}
+      {updating ? (
+        <div className="swap-in mt-4 rounded-xl bg-line/30 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[13px] font-medium text-muted">From your bank</p>
+            <button type="button" onClick={() => setUpdating(false)} className="tap rounded-full px-2 py-0.5 text-[13px] text-muted hover:text-ink">Cancel</button>
+          </div>
+          <SetBalance account={a} credit={owes(a)} today={today} />
+        </div>
+      ) : (
+        <button type="button" onClick={() => setUpdating(true)}
+          className="pressable mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-line/40 px-4 text-sm font-medium text-muted hover:bg-line/70 hover:text-ink">
+          {!current && <span aria-hidden className="size-1.5 rounded-full bg-ink" />}Update
+        </button>
+      )}
 
-      <div className="mt-6 rounded-xl bg-line/30 p-3">
-        <p className="mb-2 text-[13px] font-medium text-muted">Update from your bank</p>
-        <SetBalance account={a} credit={owes(a)} today={today} />
-      </div>
+      {series.length > 1 && <AreaChart series={series} labels={months.map((m) => monthName(m, true))} onScrub={setAt} className="mt-6 h-32" />}
 
       {a.recent.length > 0 && (
         <>

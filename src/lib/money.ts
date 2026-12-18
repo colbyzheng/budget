@@ -13,6 +13,12 @@ export function formatCents(cents: number): string {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
+/** 138560 -> "$1,386": whole dollars, rounded (not cut off), for short labels on bars, chips and tiles. */
+export function formatWhole(cents: number): string {
+  const dollars = Math.round(Math.abs(cents) / 100);
+  return `${cents < 0 && dollars ? "-" : ""}$${dollars.toLocaleString("en-US")}`;
+}
+
 /** What the others owe when `people` (including you) split a bill evenly.
  *  Rounds down, so you absorb any leftover cent (Colby, Dec 4). $10 / 3 -> 666. */
 export function splitOwed(amountCents: number, people: number): number {

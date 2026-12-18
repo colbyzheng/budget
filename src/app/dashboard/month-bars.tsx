@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { categoryColor, categoryRank } from "@/lib/category-color";
-import { formatCents } from "@/lib/money";
+import { formatCents, formatWhole } from "@/lib/money";
 import type { Spending } from "@/lib/spending";
 import { Modal } from "../modal";
 import { Icon } from "../ui-icon";
@@ -42,7 +42,7 @@ export function MonthBars({ month, accountId, base = "/", title = "Month by mont
         </div>
         <MonthTable months={months} />
       </Modal>
-      {/* Bars keep a fixed width and the row scrolls, so 3 months or 24 read the same on a phone. */}
+      {/* Each month takes an equal share of the width (at least 44px; past that the row scrolls, so 24 months still fit a phone). */}
       <div ref={row} data-no-swipe className="relative -mx-5 mt-5 overflow-x-auto px-5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
         <div className="flex h-56 w-max min-w-full items-end justify-end gap-3">
           {months.map((m) => {
@@ -54,15 +54,15 @@ export function MonthBars({ month, accountId, base = "/", title = "Month by mont
             return (
               <Link key={m.month} ref={here ? current : undefined} href={`${base}?month=${m.month}${accountId ? `&account=${accountId}` : ""}`}
                 aria-current={here ? "page" : undefined}
-                className="pressable group flex h-full w-11 shrink-0 flex-col items-center justify-end gap-2 rounded-lg">
+                className="pressable group flex h-full min-w-11 flex-1 flex-col items-center justify-end gap-2 rounded-lg">
                 <span className={`amount text-xs tabular-nums ${here ? "font-semibold text-ink" : "text-muted"}`}>
-                  {formatCents(m.total).replace(/\.\d\d$/, "")}
+                  {formatWhole(m.total)}
                 </span>
-                <div className={`flex w-full flex-col-reverse overflow-hidden rounded-md transition-opacity ${here ? "" : "opacity-55 group-hover:opacity-100"}`}
+                <div className={`slide flex w-full max-w-14 flex-col-reverse overflow-hidden rounded-md ${here ? "" : "opacity-55 group-hover:opacity-100"}`}
                   style={{ height: `${(Math.max(height, 0) / top) * 75}%` }}
                   title={parts.map((c) => `${c.name} ${formatCents(c.spentCents)}`).join("\n")}>
                   {parts.map((c) => (
-                    <div key={c.id} className="border-t border-surface first:border-t-0"
+                    <div key={c.id} className="slide border-t border-surface first:border-t-0"
                       style={{ height: `${(c.spentCents / height) * 100}%`, background: categoryColor(c.name) }} />
                   ))}
                 </div>
@@ -82,7 +82,7 @@ export function MonthBars({ month, accountId, base = "/", title = "Month by mont
 /** Full view: the numbers behind the bars, category by month, like the old sheet's summary. */
 function MonthTable({ months }: { months: Props["months"] }) {
   const names = [...new Set(months.flatMap((m) => m.categories.map((c) => c.name)))].sort((a, b) => categoryRank(a) - categoryRank(b));
-  const cell = (cents: number | undefined) => (cents ? formatCents(cents).replace(/\.\d\d$/, "") : "—");
+  const cell = (cents: number | undefined) => (cents ? formatWhole(cents) : "—");
   const recent = [...months].reverse(); // newest first, as you'd read it
   return (
     <div className="-mx-6 overflow-x-auto px-6">

@@ -28,6 +28,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
     searchUnlinked(userId, kind, ""),
   ]);
   const total = totalSpent(sums);
+  const cats = spendingBy(sums, "category");
   const earned = linked.filter((r) => r.type === "income").reduce((t, r) => t + r.amountCents, 0);
   const days = groupDays(group.startDate, group.endDate, today);
   const [dollars, cents] = splitCents(total);
@@ -64,7 +65,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
       </div>
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <Donut categories={spendingBy(sums, "category")} />
+        <Donut categories={cats} rows={cats.length} />
         <section className={card}>
           <h2 className={cardTitle}>{step === 1 ? "Day by day" : "Week by week"}</h2>
           <div className="mt-4 flex h-40 items-end gap-1" data-no-swipe>
