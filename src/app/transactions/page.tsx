@@ -28,23 +28,28 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
     getEntryOptions(userId),
     listTransactions(userId, filters, 1000),
     spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonth)[1]),
-    // The header's totals ignore the tab, so In / Out don't change when you switch tabs.
+    // The header's totals ignore the tab, so they don't change when you switch tabs.
     filters.flow ? listTransactions(userId, { ...filters, flow: undefined }, 1000) : null,
   ]);
   const all = monthRows ?? rows;
-  // Same rule as the In tab: income and paybacks.
-  const moneyIn = all.filter((r) => r.type === "income" || r.type === "reimbursement").reduce((t, r) => t + r.amountCents, 0);
-  const spent = all.reduce((t, r) => t + (r.type === "expense" ? r.amountCents : r.type === "reimbursement" ? -r.amountCents : 0), 0);
+  const sumOf = (type: (typeof all)[number]["type"]) => all.reduce((t, r) => t + (r.type === type ? r.amountCents : 0), 0);
+  // Spending is already net of paybacks, so Back shows them on their own and Income leaves them out (no double count).
+  const back = sumOf("reimbursement");
+  const income = sumOf("income");
+  const spent = sumOf("expense") - back;
   const firstIdx = span.findIndex((m) => inMonth(sums, m).length > 0);
   // Keep the other filters (tab, account, category…) when the month changes.
   const keep = new URLSearchParams(Object.entries({ flow: filters.flow, account: filters.accountId, category: filters.categoryId,
     subcategory: filters.subcategoryId, event: filters.eventId, chapter: filters.chapterId, q: filters.q, scope: filters.inMonth ? "month" : undefined })
     .filter((e): e is [string, string] => !!e[1])).toString();
+  // Smaller on phones so all four numbers fit one row at 390px.
+  const num = "text-lg font-semibold tabular-nums max-sm:text-base";
   const totals = (
-    <dl className="flex gap-6 text-sm">
-      <div><dt className="text-muted">Spending</dt><dd className="amount text-lg font-semibold tabular-nums">{formatCents(spent)}</dd></div>
-      <div><dt className="text-muted">In</dt><dd className="amount text-lg font-semibold tabular-nums text-back">+{formatCents(moneyIn)}</dd></div>
-      <div><dt className="text-muted">{filters.q ? "Results" : "Transactions"}</dt><dd className="text-lg font-semibold tabular-nums">{all.length}</dd></div>
+    <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm max-sm:gap-x-4">
+      <div><dt className="text-muted">Spending</dt><dd className={`amount ${num}`}>{formatCents(spent)}</dd></div>
+      {back !== 0 && <div><dt className="text-muted">Back</dt><dd className={`amount ${num} text-back`}>+{formatCents(back)}</dd></div>}
+      <div><dt className="text-muted">Income</dt><dd className={`amount ${num} text-back`}>+{formatCents(income)}</dd></div>
+      <div><dt className="text-muted">{filters.q ? "Results" : "Transactions"}</dt><dd className={num}>{all.length}</dd></div>
     </dl>
   );
 
