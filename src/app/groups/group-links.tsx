@@ -10,9 +10,9 @@ import { GROUP } from "./ui";
 type Row = { id: string; date: string; description: string; type: TxnType; amountCents: number; account: string };
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-/** Three ways in: the suggestions from its dates (ticked, one button), a search for anything else
- *  (a flight booked weeks early), and the linked list where any row can be taken out. */
-export function GroupLinks({ kind, groupId, linked, suggested }: { kind: GroupKind; groupId: string; linked: Row[]; suggested: Row[] }) {
+/** Three ways in: your newest transactions in a scrolling list (type to search all of them, e.g. a flight booked
+ *  weeks early), the suggestions from its dates (ticked, one button), and the linked list where any row can be taken out. */
+export function GroupLinks({ kind, groupId, linked, suggested, recent }: { kind: GroupKind; groupId: string; linked: Row[]; suggested: Row[]; recent: Row[] }) {
   const g = GROUP[kind];
   const [picked, setPicked] = useState<Set<string>>(new Set(suggested.map((r) => r.id))); // all ticked: most of them belong
   const [found, setFound] = useState<Row[] | null>(null);
@@ -23,7 +23,7 @@ export function GroupLinks({ kind, groupId, linked, suggested }: { kind: GroupKi
     const r = await linkToGroup(kind, ids, to);
     setMessage(r?.ok ? "" : r?.message ?? "");
     setPicked(new Set());
-    setFound((f) => f?.filter((x) => !ids.includes(x.id)) ?? null);
+    setFound((f) => (f ?? recent).filter((x) => !ids.includes(x.id)));
   });
   const search = (q: string) => {
     clearTimeout(timer.current); // wait for a pause in typing
@@ -48,13 +48,14 @@ export function GroupLinks({ kind, groupId, linked, suggested }: { kind: GroupKi
         <h2 className="mb-2 font-semibold">Add transactions</h2>
         <label className="flex h-11 items-center gap-2 rounded-xl bg-surface px-3 shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)]">
           <Icon size={16} d="M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5L17 17" />
-          <input type="search" placeholder="Search any transaction by name or amount" onChange={(e) => search(e.target.value)}
+          <input type="search" placeholder="Search by name or amount" onChange={(e) => search(e.target.value)}
             className="h-full flex-1 bg-transparent text-base outline-none" />
         </label>
-        {found && (
-          <ul className="mt-2 rounded-2xl border border-line bg-surface">
-            {found.length === 0 ? <li className="p-4 text-center text-sm text-muted">Nothing found that isn&apos;t already in a {g.one.toLowerCase()}.</li>
-              : found.map((r) => row(r, <button type="button" aria-label={`Add ${r.description || r.type}`} disabled={pending} onClick={() => run([r.id], groupId)}
+        {/* Open before you type: the newest unlinked ones, scrolling inside its own box. */}
+        {(found ?? recent) && (
+          <ul className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface [scrollbar-width:thin]">
+            {(found ?? recent).length === 0 ? <li className="p-4 text-center text-sm text-muted">No matches</li>
+              : (found ?? recent).map((r) => row(r, <button type="button" aria-label={`Add ${r.description || r.type}`} disabled={pending} onClick={() => run([r.id], groupId)}
                   className={`${iconBtn} bg-ink text-canvas`}><Icon size={12} d="M10 4v12M4 10h12" /></button>))}
           </ul>
         )}
@@ -79,7 +80,7 @@ export function GroupLinks({ kind, groupId, linked, suggested }: { kind: GroupKi
 
       <section>
         <h2 className="mb-2 font-semibold">In this {g.one.toLowerCase()}</h2>
-        {linked.length === 0 ? <p className="rounded-2xl border border-line bg-surface p-6 text-center text-sm text-muted">Nothing linked yet. Search above, or pick it when you add a purchase.</p> : (
+        {linked.length === 0 ? <p className="rounded-2xl border border-line bg-surface p-6 text-center text-sm text-muted">Nothing linked yet</p> : (
           <ul className="rounded-2xl border border-line bg-surface">
             {linked.map((r) => row(r,
               <button type="button" aria-label={`Take out ${r.description || r.type}`} title="Take out" disabled={pending} onClick={() => run([r.id], null)}

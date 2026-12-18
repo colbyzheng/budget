@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { listTransactions, spendingSums } from "@/db/queries";
-import { getGroup, unlinkedDuring, type GroupKind } from "@/db/groups";
+import { getGroup, searchUnlinked, unlinkedDuring, type GroupKind } from "@/db/groups";
 import { todayLocal } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
@@ -21,10 +21,11 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
   if (!group) notFound();
   const end = group.endDate ?? today;
   const filter = kind === "event" ? { eventId: group.id } : { chapterId: group.id };
-  const [sums, linked, suggested] = await Promise.all([
+  const [sums, linked, suggested, recent] = await Promise.all([
     spendingSums(userId, "1900-01-01", "9999-12-31", { kind, id: group.id }), // linked ones even if dated outside (a flight booked early)
     listTransactions(userId, filter, 1000),
     unlinkedDuring(userId, kind, group.startDate, end),
+    searchUnlinked(userId, kind, ""),
   ]);
   const total = totalSpent(sums);
   const earned = linked.filter((r) => r.type === "income").reduce((t, r) => t + r.amountCents, 0);
@@ -81,7 +82,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
       </div>
 
       <div className="mt-10">
-        <GroupLinks kind={kind} groupId={group.id} linked={linked} suggested={suggested} />
+        <GroupLinks kind={kind} groupId={group.id} linked={linked} suggested={suggested} recent={recent} />
       </div>
     </>
   );

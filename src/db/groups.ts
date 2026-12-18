@@ -45,16 +45,17 @@ export async function unlinkedDuring(userId: string, kind: GroupKind, from: stri
     .limit(300);
 }
 
-/** Any transaction not in a group of this kind, by description or exact amount ("40" or "40.00"): for adding by hand. */
+/** Any transaction not in a group of this kind, by description or exact amount ("40" or "40.00"): for adding by hand.
+ *  An empty search gives the newest ones (the list that's open before you type). */
 export async function searchUnlinked(userId: string, kind: GroupKind, q: string) {
   const cents = /^\d+(\.\d{1,2})?$/.test(q) ? Math.round(Number(q) * 100) : null;
   return db.select(txnFields)
     .from(transaction)
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .where(and(eq(transaction.userId, userId), isNull(linkColumn(kind)),
-      or(ilike(transaction.description, `%${q.replace(/[\\%_]/g, "\\$&")}%`), cents ? eq(transaction.amountCents, cents) : undefined)))
-    .orderBy(desc(transaction.date))
-    .limit(30);
+      q ? or(ilike(transaction.description, `%${q.replace(/[\\%_]/g, "\\$&")}%`), cents ? eq(transaction.amountCents, cents) : undefined) : undefined))
+    .orderBy(desc(transaction.date), desc(transaction.createdAt))
+    .limit(q ? 30 : 60);
 }
 
 export async function insertGroup(userId: string, g: { kind: GroupKind; name: string; startDate: string; endDate: string | null }) {

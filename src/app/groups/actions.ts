@@ -51,5 +51,5 @@ export async function linkToGroup(kind: GroupKind, ids: string[], groupId: strin
 export async function findToAdd(kind: GroupKind, q: string) {
   const userId = await requireUserId();
   const text = String(q ?? "").trim().slice(0, 60);
-  return text ? searchUnlinked(userId, kindOf(kind), text) : [];
+  return searchUnlinked(userId, kindOf(kind), text);
 }
