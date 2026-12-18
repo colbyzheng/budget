@@ -11,7 +11,7 @@ const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US"
 
 /** Monthly total on top with the year and next due beside it, then every charge in date order (late ones lead).
  *  Remove on hover; Add opens your recent purchases to pick from. */
-export function SubscriptionList({ subs, candidates }: { subs: Subscription[]; candidates: Charge[] }) {
+export function SubscriptionList({ subs, candidates, safe }: { subs: Subscription[]; candidates: Charge[]; safe: { leftCents: number; perDayCents: number } }) {
   const [adding, setAdding] = useState(false);
   const [, start] = useTransition();
   const pin = (d: string, keep: boolean | null) => start(() => pinSubscription(d, keep));
@@ -25,7 +25,11 @@ export function SubscriptionList({ subs, candidates }: { subs: Subscription[]; c
         <h1 className="text-3xl font-bold tracking-tight">Subscriptions</h1>
         <button type="button" onClick={() => setAdding(true)} className="pressable h-11 shrink-0 rounded-full bg-ink px-5 text-sm font-semibold text-canvas">Add</button>
       </div>
-      <Hero label="A month" cents={monthly} stats={[
+      <Hero label="A month" cents={monthly}
+        under={<span className="amount">Safe to spend{" "}
+          <span className={`font-medium ${safe.leftCents < 0 ? "text-[var(--danger)]" : "text-ink"}`}>{formatCents(Math.abs(safe.leftCents))} {safe.leftCents < 0 ? "over" : "left"}</span>
+          {" · "}<span className="font-medium text-ink">{formatCents(safe.perDayCents)}</span>/day</span>}
+        stats={[
         { label: "Active", value: subs.length },
         { label: "Next due", value: next ? day(next.next) : "—" },
         { label: "A year", value: formatCents(monthly * 12) },

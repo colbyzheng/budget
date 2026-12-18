@@ -1,4 +1,7 @@
 // Monthly budgets (Colby, Dec 18).
+import { MONTHLY_BUDGET_CENTS } from "./alerts";
+import { daysIn } from "./spending";
+
 // left = limit − net spending (expenses − reimbursements, the dashboard's spentCents).
 // No rollover: unused budget doesn't carry into next month. The limit itself does: the latest one set
 // in or before a month applies to it, until you change it.
@@ -22,3 +25,13 @@ export function budgetUse(limitCents: number, spentCents: number) {
   return { leftCents: limitCents - spentCents, used: Math.max(0, spentCents) / limitCents };
 }
 
+
+/** Days left in today's month, today included: Dec 18 → 14. */
+export const daysLeft = (today: string) => daysIn(today.slice(0, 7)) - Number(today.slice(8, 10)) + 1;
+
+/** Safe to spend (Colby, Dec 18): the monthly budget − net spent so far − subscriptions still to charge this month,
+ *  then per day over the days left including today. Over budget: left goes negative, per day stops at $0. */
+export function safeToSpend(spentCents: number, dueCents: number, today: string, budgetCents = MONTHLY_BUDGET_CENTS) {
+  const leftCents = budgetCents - spentCents - dueCents;
+  return { leftCents, perDayCents: Math.max(0, Math.floor(leftCents / daysLeft(today))) };
+}

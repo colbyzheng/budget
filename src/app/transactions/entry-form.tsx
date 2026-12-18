@@ -12,8 +12,10 @@ type Opt = { id: string; name: string };
 type Group = Opt & { startDate: string; endDate: string | null };
 /** Events or chapters running on `date` (a chapter with no end is still going). */
 const eventsOn = (groups: Group[], date: string) => groups.filter((t) => t.startDate <= date && (!t.endDate || date <= t.endDate));
+/** Savings and investing only move money by transfer (Colby, Dec 18): never "Paid with" or "Into". */
+const SAVING_KINDS = new Set(["savings", "investment"]);
 type Props = {
-  accounts: Opt[];
+  accounts: (Opt & { kind?: string })[];
   categories: Opt[];
   subcategories: (Opt & { categoryId: string })[];
   owed: OwedExpense[];
@@ -222,7 +224,8 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
       )}
 
       <Field group wide label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
-        <Chips {...chips("accountId")} options={accounts} />
+        {/* The picked one stays, so editing an older row never hides its account. */}
+        <Chips {...chips("accountId")} options={type === "transfer" ? accounts : accounts.filter((a) => !SAVING_KINDS.has(a.kind ?? "") || a.id === v.accountId)} />
       </Field>
       {type === "transfer" && (
         <Field group wide label="To" {...err("toAccountId")}><Chips {...chips("toAccountId")} options={accounts.filter((a) => a.id !== v.accountId)} /></Field>

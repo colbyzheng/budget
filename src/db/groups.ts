@@ -10,13 +10,18 @@ export const linkColumn = (kind: GroupKind) => (kind === "event" ? transaction.e
 /** What a transaction adds to a group's cost: expenses add, money back takes off (same rule as the dashboard). */
 const spent = sql<number>`coalesce(sum(case ${transaction.type} when 'expense' then ${transaction.amountCents}
   when 'reimbursement' then -${transaction.amountCents} else 0 end), 0)::int`;
+/** The same, for only what's dated from the start on: a purchase made before (a flight booked early) counts in the
+ *  total but isn't spread across the days (Colby, Dec 18). */
+const spentDuring = sql<number>`coalesce(sum(case when ${transaction.date} < ${txnGroup.startDate} then 0
+  when ${transaction.type} = 'expense' then ${transaction.amountCents}
+  when ${transaction.type} = 'reimbursement' then -${transaction.amountCents} else 0 end), 0)::int`;
 const earned = sql<number>`coalesce(sum(case ${transaction.type} when 'income' then ${transaction.amountCents} else 0 end), 0)::int`;
 
 /** Every event (or chapter), newest first, with what it cost, what came in, and how many transactions are linked. */
 export async function listGroups(userId: string, kind: GroupKind) {
   return db.select({
       id: txnGroup.id, kind: txnGroup.kind, name: txnGroup.name, startDate: txnGroup.startDate, endDate: txnGroup.endDate,
-      spentCents: spent, earnedCents: earned, count: sql<number>`count(${transaction.id})::int`,
+      spentCents: spent, duringCents: spentDuring, earnedCents: earned, count: sql<number>`count(${transaction.id})::int`,
     })
     .from(txnGroup)
     .leftJoin(transaction, eq(linkColumn(kind), txnGroup.id))

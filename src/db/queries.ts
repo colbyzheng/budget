@@ -38,7 +38,7 @@ export function owedExpenses(userId: string) {
 export const getEntryOptions = cache(async (userId: string) => {
   const lowerDesc = sql`lower(${transaction.description})`;
   const [accounts, categories, subcategories, owed, history, groups, latest] = await Promise.all([
-    db.select({ id: moneyAccount.id, name: moneyAccount.name })
+    db.select({ id: moneyAccount.id, name: moneyAccount.name, kind: moneyAccount.kind })
       .from(moneyAccount)
       .where(and(eq(moneyAccount.userId, userId), isNull(moneyAccount.archivedAt)))
       .orderBy(moneyAccount.name),
