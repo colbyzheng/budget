@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, ilike, inArray, isNotNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
 import { category, categoryRule, moneyAccount, subscriptionPin, transaction, txnGroup } from "./schema";
@@ -24,7 +24,7 @@ export async function setSettled(userId: string, id: string, settled: boolean) {
 export async function paidBack(userId: string) {
   const parent = alias(transaction, "parent"); // the expense it pays back: the same table, joined to itself
   return db.select({ id: transaction.id, date: transaction.date, description: transaction.description, cents: transaction.amountCents,
-      expenseId: parent.id, expense: parent.description, owedBy: parent.owedBy })
+      expenseId: parent.id, expense: parent.description, owedBy: parent.owedBy, expenseDate: parent.date, owedCents: parent.owedCents })
     .from(transaction)
     .innerJoin(parent, eq(parent.id, transaction.reimbursesId))
     .where(and(eq(transaction.userId, userId), eq(parent.userId, userId), isNotNull(transaction.reimbursesId)))
@@ -42,6 +42,18 @@ export async function addRule(userId: string, match: string, categoryId: string)
   await db.insert(categoryRule).values({ userId, match, categoryId })
     .onConflictDoNothing(); // the same word twice: keep the first
   return true;
+}
+
+/** Rules' live preview (read-only): how many of your transactions contain the word (any case, like ruleFor), and the newest few. */
+export async function ruleMatches(userId: string, match: string) {
+  const where = and(eq(transaction.userId, userId), ilike(transaction.description, `%${match.replace(/[\\%_]/g, "\\$&")}%`));
+  const [[{ count }], rows] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(transaction).where(where),
+    db.select({ id: transaction.id, date: transaction.date, description: transaction.description, cents: transaction.amountCents, type: transaction.type, category: category.name })
+      .from(transaction).leftJoin(category, eq(category.id, transaction.categoryId))
+      .where(where).orderBy(desc(transaction.date)).limit(6),
+  ]);
+  return { count, rows };
 }
 
 export const removeRule = (userId: string, id: string) =>

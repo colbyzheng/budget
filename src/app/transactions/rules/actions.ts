@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { addRule, removeRule } from "@/db/features";
+import { addRule, removeRule, ruleMatches } from "@/db/features";
 import { requireUserId } from "@/lib/session";
 
 export type RuleState = { ok: boolean; message: string } | null;
@@ -19,4 +19,11 @@ export async function createRule(_prev: RuleState, data: FormData): Promise<Rule
 export async function deleteRule(id: string) {
   await removeRule(await requireUserId(), id);
   revalidatePath("/transactions/rules");
+}
+
+/** Live preview while typing a rule: read-only, your rows only. Under 2 letters matches nothing (as createRule refuses it). */
+export async function previewRule(match: string) {
+  const userId = await requireUserId();
+  const m = String(match).trim().slice(0, 60);
+  return m.length < 2 ? null : ruleMatches(userId, m);
 }

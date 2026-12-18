@@ -40,7 +40,9 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
   const listedCount = shown.length + gotBack.length;
 
   const mark = today ? last.byToday : last.total;
-  const scale = Math.max(total, last.total, 1);
+  // The strip lays out only the positive categories, so its scale is their sum, not the net total: an account where a
+  // category got more back than it cost (Venmo) has a net below that sum, and the strip ran past the card (Dec 18).
+  const scale = Math.max(shown.reduce((t, c) => t + amount(c), 0), last.total, 1);
   const longest = Math.max(1, ...shown.map(amount));
   const [dollars, cents] = splitCents(Math.abs(useTween(total))); // below $0 means more came back than went out
   const lastName = monthName(last.month);
@@ -76,7 +78,7 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
         {/* Not overflow-hidden, so the segment you point at can grow out of the strip; the ends are rounded instead.
             Segments sit at `translate` offsets (in container widths, cqw) rather than in a flex row, so when a switch
             changes their sizes they glide sideways without counting as a layout jump. */}
-        <div className="relative h-8 w-full rounded-[10px] bg-line/70" role="img"
+        <div className="relative h-8 w-full overflow-x-clip rounded-[10px] bg-line/70 [overflow-clip-margin:0.5rem]" role="img"
           aria-label={shown.map((c) => `${c.name} ${formatCents(amount(c))}`).join(", ")}>
           {shown.map((c, i) => {
             const share = amount(c) / scale;
@@ -99,8 +101,10 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
           })}
         </div>
         {mark != null && mark > 0 && (
-          <div className="glide absolute -top-1.5 left-0 h-11 w-0.5 translate-x-[calc(var(--at)*100cqw-1px)] rounded-full bg-ink" style={{ "--at": mark / scale } as React.CSSProperties}>
-            <span className={`amount absolute top-12 whitespace-nowrap text-xs text-muted ${mark / scale > 0.7 ? "right-0" : "left-0"}`}>
+          <div className="glide absolute -top-1.5 left-0 h-11 w-0.5 translate-x-[calc(var(--at)*100cqw-1px)] rounded-full bg-ink" style={{ "--at": Math.min(mark / scale, 1) } as React.CSSProperties}>
+            {/* Shifted left by the mark's share of its own width: under the mark, yet never past either end of the strip
+                (a fixed left/right flip ran off a phone's card mid-way along). */}
+            <span className="amount absolute left-0 top-12 translate-x-[calc(var(--at)*-100%)] whitespace-nowrap text-xs text-muted transition-[translate] duration-[450ms] ease-[var(--ease-sheet)]">
               {lastName} {today ? `by the ${ordinal(today)}` : "total"}: {formatCents(mark)}
             </span>
           </div>
@@ -143,7 +147,7 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
                   <div className="mt-2 flex h-4 items-center gap-3">
                     <div className={`flex-1 overflow-hidden rounded-full bg-line/70 transition-[height] duration-200 ease-out ${focus === c.id ? "h-3" : "h-1.5"}`}>
                       <div className="slide grow-in h-full rounded-full"
-                        style={{ width: `${(amount(c) / longest) * 100}%`, background: color }} />
+                        style={{ width: `${Math.min(amount(c) / longest, 1) * 100}%`, background: color }} />
                     </div>
                   </div>
                 )}

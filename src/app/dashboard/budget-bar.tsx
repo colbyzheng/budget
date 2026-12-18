@@ -9,7 +9,7 @@ export function BudgetBar({ name, leftCents, used, thick = false }: { name: stri
     <div className="mt-2 flex h-4 items-center gap-3">
       <div className={`flex-1 overflow-hidden rounded-full bg-line/70 transition-[height] duration-200 ease-out ${thick ? "h-3" : "h-1.5"}`}>
         <div className="slide h-full rounded-full"
-          style={{ width: `${Math.min(used, 1) * 100}%`, background: over ? "var(--danger)" : categoryColor(name) }} />
+          style={{ width: `${Math.min(Math.max(used, 0), 1) * 100}%`, background: over ? "var(--danger)" : categoryColor(name) }} />
       </div>
       <span className={`amount shrink-0 text-xs tabular-nums ${over ? "font-medium text-[var(--danger)]" : "text-muted"}`}>
         {formatCents(Math.abs(leftCents))} {over ? "over" : "left"}

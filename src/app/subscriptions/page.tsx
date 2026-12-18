@@ -27,8 +27,7 @@ async function Subscriptions() {
 export default function SubscriptionsPage() {
   return (
     <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">Subscriptions</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-line/50" />}><Subscriptions /></Suspense>
+      <Suspense fallback={<><h1 className="mb-8 text-3xl font-bold tracking-tight">Subscriptions</h1><div className="h-64 animate-pulse rounded-2xl bg-line/50" /></>}><Subscriptions /></Suspense>
     </main>
   );
 }

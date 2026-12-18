@@ -18,6 +18,12 @@ const shortDate = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const dayTitle = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const weekday = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+/** The day header's quiet half: "Today", "Yesterday", else the weekday. */
+const dayWord = (d: string, today: string) => {
+  const ago = (Date.parse(today) - Date.parse(d)) / 864e5;
+  return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : weekday(d);
+};
 /** What a row adds to the month's spending: expenses add, reimbursements take off, the rest don't count. */
 const spent = (r: TableRow) => (r.type === "expense" ? r.amountCents : r.type === "reimbursement" ? -r.amountCents : 0);
 
@@ -35,7 +41,7 @@ const editingOf = (r: TableRow) => ({
 });
 
 export function TransactionTable({ rows, openId, ...formProps }: Props) {
-  const { accounts, categories, subcategories } = formProps;
+  const { accounts, categories, subcategories, today } = formProps;
   const [open, setOpen] = useState<TableRow | null>(null); // the row open in the side panel (or sheet)
   const [sheet, setSheet] = useState(false); // phone: the open row shows as a sheet instead
   // In = shown. The panel (and the sheet) stay mounted while `in` is false, so they can animate out first.
@@ -209,7 +215,7 @@ export function TransactionTable({ rows, openId, ...formProps }: Props) {
         </div>
   );
   if (rows.length === 0)
-    return <>{floating}<p className="rounded-2xl border border-line bg-surface p-10 text-center text-muted">No transactions here.</p></>;
+    return <>{floating}<p className="swap-in rounded-2xl border border-line bg-surface p-10 text-center text-muted">No transactions here.</p></>;
   const days = Map.groupBy(rows, (r) => r.date);
   const cols = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[1.5rem_minmax(0,1fr)_9rem_9rem_7rem_4.5rem]";
   return (
@@ -221,20 +227,28 @@ export function TransactionTable({ rows, openId, ...formProps }: Props) {
         <p role="status" className={`mb-2 h-5 text-sm ${status?.ok ? "text-back" : "text-[var(--danger)]"}`}>
           {pending ? "Saving…" : status?.message}
         </p>
-        <div className="swap-in rounded-2xl border border-line bg-surface text-sm">
-          <div className={`${cols} border-b border-line px-4 py-2.5 text-xs text-muted max-sm:hidden`}>
+        {/* One card per day with room between them, so a day reads as a group, not as another row (Colby, Dec 18). */}
+        <div className="swap-in space-y-3 text-sm">
+          <div className={`${cols} rounded-xl bg-surface/85 px-4 py-2 text-xs text-muted backdrop-blur max-sm:hidden`}>
             {check(rows.map((r) => r.id), "Select all")}<span>Description</span><span>Account</span><span>Category</span>
             <span className="text-right">Amount</span><span />
           </div>
           {[...days].map(([date, list]) => {
             const net = list.reduce((t, r) => t + spent(r), 0);
             return (
-              <section key={date} aria-label={dayTitle(date)}>
-                {/* Pinned while its day scrolls by (Monzo / Revolut), with what that day cost. */}
-                <h3 className={`${cols} sticky top-0 z-[1] border-b border-line/60 bg-surface/90 px-4 py-2 text-xs font-semibold backdrop-blur first:rounded-t-2xl`}>
+              // overflow-clip (not hidden) rounds the card without breaking the pinned header.
+              <section key={date} aria-label={dayTitle(date)} className="overflow-clip rounded-2xl border border-line bg-surface">
+                {/* A tinted band pinned while its day scrolls by (Monzo / Revolut): the date big, the weekday quiet,
+                    what the day cost on the right. Opaque, so rows never show through it. */}
+                <h3 className={`${cols} day-band sticky top-0 z-[1] px-4 py-2.5`}>
                   <span className="max-sm:hidden">{check(list.map((r) => r.id), `Select ${dayTitle(date)}`)}</span>
-                  <span>{dayTitle(date)}</span>
-                  <span className="amount text-right font-medium tabular-nums text-muted sm:col-start-5">{net ? formatCents(net) : ""}</span>
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="text-[15px] font-semibold tracking-tight">{shortDate(date)}</span>
+                    <span className="truncate text-xs font-normal text-muted">{dayWord(date, today)}</span>
+                  </span>
+                  <span className={`amount text-right text-[13px] font-normal tabular-nums sm:col-start-5 ${net < 0 ? "text-back" : "text-muted"}`}>
+                    {net ? (net < 0 ? `+${formatCents(-net)}` : formatCents(net)) : ""}
+                  </span>
                 </h3>
                 {list.map((r) => {
                   const transfer = r.type === "transfer";

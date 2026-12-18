@@ -1,21 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatCents, formatWhole } from "@/lib/money";
 import { Modal } from "../modal";
 import { Icon } from "../ui-icon";
 import { card, cardTitle, monthName } from "./ui";
 
+/** `label`: the control's "1M"; `short`: the text "vs Nov" / "vs 3-mo avg"; `days`: empty when that period has no data. */
 export type Comparison = { id: string; label: string; short: string; days: number[] };
 type Props = { month: string; days: number[]; today: number | null; comparisons: Comparison[] };
 
-/** Running spending through the month against a past period (Copilot-style "vs" switch, dotted line).
- *  Drag across it and the big number becomes that day's (Robinhood/Stocks scrubbing). Only periods with
- *  data are offered: with history from April 2026, "same month last year" appears once a year exists. */
+/** Running spending through the month against the average of the last 1, 3, 6 or 12 months (a stock app's
+ *  1M / 3M / 6M / 1Y control, dotted line). Drag across it and the big number becomes that day's (Robinhood scrubbing). */
 export function PaceChart({ month, days, today, comparisons }: Props) {
-  const [vsId, setVsId] = useState(comparisons[0]?.id);
+  const usable = comparisons.filter((c) => c.days.length > 0);
+  const [vsId, setVsId] = useState(usable[0]?.id);
   const [day, setDay] = useState<number | null>(null); // 0-based day being read
   const [full, setFull] = useState(false);
-  const vs = comparisons.find((c) => c.id === vsId) ?? comparisons[0];
+  const vs = usable.find((c) => c.id === vsId) ?? usable[0];
+  const at = comparisons.findIndex((c) => c.id === vs?.id);
   const shown = today ? days.slice(0, today) : days; // the future hasn't happened yet
   const read = Math.min(day ?? shown.length - 1, shown.length - 1);
   const diff = vs && vs.days[read] != null ? shown[read] - vs.days[read] : null;
@@ -34,11 +36,15 @@ export function PaceChart({ month, days, today, comparisons }: Props) {
         </p>
       </div>
       <div className="flex items-center gap-1">
-        {comparisons.length > 1 && (
-          <div role="radiogroup" aria-label="Compare with" className="flex rounded-full bg-line/70 p-1 text-xs font-medium">
+        {usable.length > 0 && comparisons.length > 1 && (
+          // One pill slides to the chosen period (same motion as the Transactions tabs).
+          <div role="radiogroup" aria-label="Compare with" className="relative grid rounded-full bg-line/70 p-1 text-xs font-medium"
+            style={{ "--i": at, "--n": comparisons.length, gridTemplateColumns: `repeat(${comparisons.length}, 1fr)` } as React.CSSProperties}>
+            <span aria-hidden className="slide absolute inset-y-1 left-1 w-[calc(100%/var(--n)-2px)] translate-x-[calc(var(--i)*100%)] rounded-full bg-surface shadow-sm" />
             {comparisons.map((c) => (
-              <button key={c.id} role="radio" aria-checked={c.id === vs?.id} onClick={() => setVsId(c.id)}
-                className={`min-h-8 rounded-full px-3 ${c.id === vs?.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+              <button key={c.id} type="button" role="radio" aria-checked={c.id === vs?.id} aria-label={`Compare with ${c.short}`}
+                disabled={c.days.length === 0} onClick={() => setVsId(c.id)}
+                className={`relative min-h-8 min-w-10 rounded-full px-2 transition-colors duration-300 disabled:opacity-35 pointer-coarse:min-h-10 ${c.id === vs?.id ? "text-ink" : "text-muted enabled:hover:text-ink"}`}>
                 {c.label}
               </button>
             ))}
@@ -56,7 +62,7 @@ export function PaceChart({ month, days, today, comparisons }: Props) {
 
   const chart = (tall: boolean) => (
     <Lines days={shown} span={Math.max(days.length, vs?.days.length ?? 0)} vs={vs} read={read} setDay={setDay}
-      tall={tall} label={`Running spending in ${monthName(month)}${vs ? ` against ${vs.label}` : ""}`} />
+      tall={tall} label={`Running spending in ${monthName(month)}${vs ? ` against ${vs.short}` : ""}`} />
   );
 
   return (
@@ -86,7 +92,8 @@ function Lines({ days, span, vs, read, setDay, tall, label }: {
   days: number[]; span: number; vs?: Comparison; read: number; setDay: (d: number | null) => void; tall: boolean; label: string;
 }) {
   const H = tall ? 320 : 180;
-  const top = Math.max(1, ...days, ...(vs?.days ?? []));
+  const past = useTweenLine(vs?.days ?? []); // the dotted line morphs to a new period instead of jumping
+  const top = Math.max(1, ...days, ...past);
   const x = (i: number) => PAD + (i / Math.max(1, span - 1)) * (W - 2 * PAD);
   const y = (c: number) => H - PAD - (Math.max(0, c) / top) * (H - 2 * PAD);
   const path = (vals: number[]) => vals.map((c, i) => `${i ? "L" : "M"}${x(i)},${y(c)}`).join("");
@@ -103,7 +110,7 @@ function Lines({ days, span, vs, read, setDay, tall, label }: {
           <line key={t} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         ))}
         {vs && (
-          <path d={path(vs.days)} fill="none" stroke="var(--muted)" strokeOpacity={0.5} strokeWidth={2}
+          <path d={path(past)} fill="none" stroke="var(--muted)" strokeOpacity={0.5} strokeWidth={2}
             strokeDasharray="2 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         )}
         <path d={`${path(days)}L${x(days.length - 1)},${H - PAD}L${x(0)},${H - PAD}Z`} fill="var(--ink)" fillOpacity={0.06} />
@@ -132,9 +139,38 @@ function Legend({ name, vs, end }: { name: string; vs?: Comparison; end: number 
       <span>{name} 1</span>
       <span className="flex items-center gap-4">
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-ink" />{name}</span>
-        {vs && <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-muted/70" />{vs.label}</span>}
+        {vs && <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-muted/70" />{vs.short}</span>}
       </span>
       <span>{end}</span>
     </div>
   );
+}
+
+/** A line that glides point by point to new values (450ms, ease-out), so switching 1M → 3M morphs the dotted line.
+ *  Lines of different lengths (28 vs 31 days) pad with their last value. Reduced motion: jumps. */
+function useTweenLine(target: number[], ms = 450) {
+  const [shown, setShown] = useState(target);
+  const from = useRef(target);
+  const key = target.join();
+  useEffect(() => {
+    const start = from.current;
+    if (start.join() === key || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      from.current = target;
+      setShown(target);
+      return;
+    }
+    const at = (a: number[], i: number) => a[i] ?? a.at(-1) ?? 0;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
+      const v = target.map((c, i) => at(start, i) + (c - at(start, i)) * e);
+      from.current = v;
+      setShown(v);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for the values
+  return shown;
 }
