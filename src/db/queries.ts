@@ -3,21 +3,41 @@ import { cache } from "react";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from ".";
-import { category, moneyAccount, subcategory, transaction } from "./schema";
+import { category, moneyAccount, subcategory, transaction, txnGroup } from "./schema";
 import type { OwedExpense } from "@/lib/parents";
 import type { PastEntry } from "@/lib/suggest";
+import type { SpendingSum } from "@/lib/spending";
 import type { TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
-import { monthRange, type Filters } from "@/lib/filters";
+import { monthRange, UNCATEGORIZED, type Filters } from "@/lib/filters";
+import { linkColumn, type GroupKind } from "./groups";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
+
+/** Each owed expense not marked settled + the sum of reimbursements already linked to it
+ *  (the form's "Pays back" list and Settle up). */
+export function owedExpenses(userId: string) {
+  const reimb = alias(transaction, "reimb"); // the same table, joined to itself
+  return db.select({
+      id: transaction.id,
+      date: transaction.date,
+      description: transaction.description,
+      owedBy: transaction.owedBy,
+      amountCents: transaction.amountCents,
+      owedCents: sql<number>`${transaction.owedCents}`,
+      reimbursedCents: sql<number>`coalesce(sum(${reimb.amountCents}), 0)::int`,
+    })
+    .from(transaction)
+    .leftJoin(reimb, eq(reimb.reimbursesId, transaction.id))
+    .where(and(eq(transaction.userId, userId), isNotNull(transaction.owedCents), isNull(transaction.settledAt)))
+    .groupBy(transaction.id);
+}
 
 /** Everything the entry form's dropdowns need, loaded in parallel. */
 // cache(): the layout (Add panel) and /transactions both ask for this; one DB trip per request.
 export const getEntryOptions = cache(async (userId: string) => {
-  const reimb = alias(transaction, "reimb"); // the same table, joined to itself
   const lowerDesc = sql`lower(${transaction.description})`;
-  const [accounts, categories, subcategories, owed, history] = await Promise.all([
+  const [accounts, categories, subcategories, owed, history, groups, latest] = await Promise.all([
     db.select({ id: moneyAccount.id, name: moneyAccount.name })
       .from(moneyAccount)
       .where(and(eq(moneyAccount.userId, userId), isNull(moneyAccount.archivedAt)))
@@ -30,19 +50,7 @@ export const getEntryOptions = cache(async (userId: string) => {
       .from(subcategory)
       .where(eq(subcategory.userId, userId))
       .orderBy(subcategory.name),
-    // Each owed expense + the sum of reimbursements already linked to it.
-    db.select({
-        id: transaction.id,
-        date: transaction.date,
-        description: transaction.description,
-        owedBy: transaction.owedBy,
-        owedCents: sql<number>`${transaction.owedCents}`,
-        reimbursedCents: sql<number>`coalesce(sum(${reimb.amountCents}), 0)::int`,
-      })
-      .from(transaction)
-      .leftJoin(reimb, eq(reimb.reimbursesId, transaction.id))
-      .where(and(eq(transaction.userId, userId), isNotNull(transaction.owedCents)))
-      .groupBy(transaction.id),
+    owedExpenses(userId),
     // For auto-suggest: each (type, description) once, at its newest use.
     db.selectDistinctOn([transaction.type, lowerDesc], {
         type: transaction.type,
@@ -54,8 +62,25 @@ export const getEntryOptions = cache(async (userId: string) => {
       .from(transaction)
       .where(and(eq(transaction.userId, userId), isNotNull(transaction.categoryId), sql`${transaction.description} <> ''`))
       .orderBy(transaction.type, lowerDesc, desc(transaction.date), desc(transaction.createdAt)),
+    db.select({ id: txnGroup.id, kind: txnGroup.kind, name: txnGroup.name, startDate: txnGroup.startDate, endDate: txnGroup.endDate })
+      .from(txnGroup)
+      .where(eq(txnGroup.userId, userId))
+      .orderBy(desc(txnGroup.startDate)),
+    // For the Add panel's "Recent" list: newest rows, deduped below so each purchase shows once.
+    db.select({
+        id: transaction.id, type: transaction.type, date: transaction.date, amountCents: transaction.amountCents,
+        description: transaction.description, accountId: transaction.accountId, toAccountId: transaction.toAccountId,
+        categoryId: transaction.categoryId, subcategoryId: transaction.subcategoryId,
+      })
+      .from(transaction)
+      .where(and(eq(transaction.userId, userId), sql`${transaction.description} <> ''`))
+      .orderBy(desc(transaction.date), desc(transaction.createdAt))
+      .limit(150),
   ]);
-  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[] };
+  const seen = new Set<string>();
+  const recent = latest.filter((r) => { const k = `${r.type}:${r.description.trim().toLowerCase()}`; return !seen.has(k) && seen.add(k); }).slice(0, 40);
+  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[], recent,
+    events: groups.filter((g) => g.kind === "event"), chapters: groups.filter((g) => g.kind === "chapter") };
 });
 
 /** Turns table filters into SQL conditions (all must match). */
@@ -67,10 +92,14 @@ function filterWhere(userId: string, f: Filters) {
     when(range, () => gte(transaction.date, range![0])),
     when(range, () => lt(transaction.date, range![1])),
     when(f.accountId, () => or(eq(transaction.accountId, f.accountId!), eq(transaction.toAccountId, f.accountId!))),
-    when(f.categoryId, () => eq(transaction.categoryId, f.categoryId!)),
+    when(f.categoryId, () => f.categoryId === UNCATEGORIZED.id ? isNull(transaction.categoryId) : eq(transaction.categoryId, f.categoryId!)),
     when(f.subcategoryId, () => eq(transaction.subcategoryId, f.subcategoryId!)),
     when(f.type, () => eq(transaction.type, f.type!)),
+    // Tabs: In is income and paybacks (anything that brings money to you).
+    when(f.flow, () => inArray(transaction.type, f.flow === "out" ? ["expense"] : f.flow === "in" ? ["income", "reimbursement"] : ["transfer"])),
     // Escape % and _ so they match literally, not as wildcards.
+    when(f.eventId, () => eq(transaction.eventId, f.eventId!)),
+    when(f.chapterId, () => eq(transaction.chapterId, f.chapterId!)),
     when(f.q, () => ilike(transaction.description, `%${f.q!.replace(/[\\%_]/g, "\\$&")}%`)),
   );
 }
@@ -78,6 +107,7 @@ function filterWhere(userId: string, f: Filters) {
 /** Newest matching transactions: every editable field plus display names, for the table. */
 export async function listTransactions(userId: string, filters: Filters = {}, limit = 200) {
   const to = alias(moneyAccount, "to_account"); // accounts joined twice: From and To
+  const parent = alias(transaction, "parent"); // what a reimbursement pays back, for the form's "Pays back" list
   return db
     .select({
       id: transaction.id,
@@ -94,13 +124,18 @@ export async function listTransactions(userId: string, filters: Filters = {}, li
       owedCents: transaction.owedCents,
       owedBy: transaction.owedBy,
       splitPeople: transaction.splitPeople,
+      eventId: transaction.eventId,
+      chapterId: transaction.chapterId,
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,
+      parentDate: parent.date,
+      parentDescription: parent.description,
     })
     .from(transaction)
     .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
     .leftJoin(to, eq(to.id, transaction.toAccountId))
+    .leftJoin(parent, and(eq(parent.id, transaction.reimbursesId), eq(parent.userId, userId)))
     .leftJoin(category, eq(category.id, transaction.categoryId))
     .where(filterWhere(userId, filters))
     .orderBy(desc(transaction.date), desc(transaction.createdAt))
@@ -110,7 +145,7 @@ export type TableRow = Awaited<ReturnType<typeof listTransactions>>[number];
 
 /** How many of these ids exist in `table` AND belong to this user. */
 async function countOwned(
-  table: typeof moneyAccount | typeof category | typeof subcategory | typeof transaction,
+  table: typeof moneyAccount | typeof category | typeof subcategory | typeof transaction | typeof txnGroup,
   userId: string,
   ids: string[],
   extra?: SQL,
@@ -130,8 +165,13 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
   if (t.categoryId) checks.push(countOwned(category, userId, [t.categoryId]).then(one));
   if (t.subcategoryId) // must also belong to the chosen category (no Boba under Transport)
     checks.push(countOwned(subcategory, userId, [t.subcategoryId], eq(subcategory.categoryId, t.categoryId ?? "")).then(one));
-  if (t.reimbursesId) // parent must be this user's expense that someone owes on
-    checks.push(countOwned(transaction, userId, [t.reimbursesId], and(eq(transaction.type, "expense"), isNotNull(transaction.owedCents))).then(one));
+  // Parent must be one of this user's expenses. Not only "owed" ones: imported paybacks link to plain expenses,
+  // and requiring owed_cents made those rows fail every re-save (data check, Dec 18).
+  if (t.reimbursesId)
+    checks.push(countOwned(transaction, userId, [t.reimbursesId], eq(transaction.type, "expense")).then(one));
+  // Each link must point at this user's group of the right kind.
+  if (t.eventId) checks.push(countOwned(txnGroup, userId, [t.eventId], eq(txnGroup.kind, "event")).then(one));
+  if (t.chapterId) checks.push(countOwned(txnGroup, userId, [t.chapterId], eq(txnGroup.kind, "chapter")).then(one));
   return (await Promise.all(checks)).every(Boolean);
 }
 
@@ -218,3 +258,32 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
     return true;
   });
 }
+
+/** Expenses and reimbursements from `from` up to (not including) `to`, summed per day, category, account and type.
+ *  One trip feeds every dashboard view. Only those two types: transfers and income never count as spending.
+ *  Rows with no category land in an "Uncategorized" bucket, so Home agrees with Transactions and the event lists. */
+export async function spendingSums(userId: string, from: string, to: string, group?: { kind: GroupKind; id: string }): Promise<SpendingSum[]> {
+  const rows = await db
+    .select({
+      date: transaction.date,
+      categoryId: sql<string>`coalesce(${category.id}, ${UNCATEGORIZED.id})`,
+      category: sql<string>`coalesce(${category.name}, ${UNCATEGORIZED.name})`,
+      accountId: moneyAccount.id,
+      account: moneyAccount.name,
+      type: transaction.type,
+      cents: sql<number>`sum(${transaction.amountCents})::int`,
+    })
+    .from(transaction)
+    .leftJoin(category, eq(category.id, transaction.categoryId))
+    .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
+    .where(and(
+      eq(transaction.userId, userId),
+      inArray(transaction.type, ["expense", "reimbursement"]),
+      gte(transaction.date, from),
+      lt(transaction.date, to),
+      group ? eq(linkColumn(group.kind), group.id) : undefined,
+    ))
+    .groupBy(transaction.date, category.id, category.name, moneyAccount.id, moneyAccount.name, transaction.type);
+  return rows as SpendingSum[]; // the where clause guarantees only these two types
+}
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCents, splitOwed } from "./money";
+import { formatWhole, parseCents, splitOwed } from "./money";
 
 describe("parseCents", () => {
   it("turns dollars into integer cents", () => {
@@ -15,5 +15,13 @@ describe("splitOwed", () => {
   it("rounds the others' share down so you absorb the extra cent", () => {
     expect(splitOwed(6000, 3)).toBe(4000);
     expect(splitOwed(1000, 3)).toBe(666);
+  });
+});
+
+describe("formatWhole", () => {
+  it("rounds to the nearest dollar instead of cutting the cents off", () => {
+    expect(formatWhole(138560)).toBe("$1,386");
+    expect(formatWhole(-796)).toBe("-$8");
+    expect(formatWhole(-40)).toBe("$0");
   });
 });

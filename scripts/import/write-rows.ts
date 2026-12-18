@@ -1,6 +1,6 @@
 // Writes mapped sheet rows to the database (Colby, Dec 13): all or nothing, missing names created, re-runs skip.
 import type postgres from "postgres";
-import type { MappedRow } from "../../src/lib/sheet-import";
+import { appCategory, type MappedRow } from "../../src/lib/sheet-import";
 import { ACCOUNTS } from "../db-common.mjs";
 
 type Tx = postgres.TransactionSql;
@@ -12,7 +12,7 @@ export async function writeRows(sql: postgres.Sql, userId: string, rows: MappedR
     const accountNames = rows.flatMap((r) => (r.toAccount ? [r.account, r.toAccount] : [r.account]));
     const created = [
       ...(await ensure(tx, userId, "money_account", accountNames)),
-      ...(await ensure(tx, userId, "category", rows.flatMap((r) => (r.category ? [r.category] : [])))),
+      ...(await ensure(tx, userId, "category", rows.flatMap((r) => (r.category ? [appCategory(r.category)] : [])))),
     ];
     const account = await idsByName(tx, userId, "money_account");
     const category = await idsByName(tx, userId, "category");
@@ -24,7 +24,7 @@ export async function writeRows(sql: postgres.Sql, userId: string, rows: MappedR
       type: r.type,
       account_id: account.get(r.account.toLowerCase())!,
       to_account_id: r.toAccount ? account.get(r.toAccount.toLowerCase())! : null,
-      category_id: r.category ? category.get(r.category.toLowerCase())! : null,
+      category_id: r.category ? category.get(appCategory(r.category).toLowerCase())! : null,
       income_source: r.incomeSource,
       description: r.description,
       source: "import",

@@ -1,26 +1,282 @@
 @import "tailwindcss";
 
+/* Theme (Dec 15): "the month as one number and one strip". White cards, navy ink; colour is reserved for
+   the 7 categories, so it always means "this is a category". Backgrounds (Dec 16, backdrop.tsx): light is
+   rice paper under an ink-wash landscape, dark is a neon night a step lighter than before. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* Vaul's drawer curve; also used by .slide */
+  --canvas: #f5f4f0;
+  --surface: #ffffff;
+  --ink: #121826;
+  --muted: #5e6878;
+  --line: #e3e7ee;
+  --back: #0f7a3d; /* money that came back */
+  --danger: #d92d3a; /* errors and delete only */
+  /* Category hues: the dataviz palette, checked for colour-blind separation. */
+  --cat-food: #257de0;
+  --cat-transport: #f47230;
+  --cat-tickets: #00b894;
+  --cat-purchases: #f2a600;
+  --cat-fun: #ee7fac;
+  --cat-subscriptions: #008a17;
+  --cat-gifts: #6a4ce2;
+  --cat-housing: #8a6a4a; /* wood brown: the one hue not near the others */
+  --cat-other: #9aa3b2;
+  /* Text on each category colour */
+  --on-cat-food: #ffffff; --on-cat-transport: #121826; --on-cat-tickets: #121826; --on-cat-purchases: #121826;
+  --on-cat-fun: #121826; --on-cat-subscriptions: #ffffff; --on-cat-gifts: #ffffff; --on-cat-other: #121826;
+  --on-cat-housing: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --canvas: #121a2e;
+    --surface: #1a2338;
+    --ink: #eef1f8;
+    --muted: #a0a9bc;
+    --line: #2a3550;
+    --back: #4ade80;
+    --danger: #f87171;
+    --cat-food: #338ced;
+    --cat-transport: #e76624;
+    --cat-tickets: #00a888;
+    --cat-purchases: #d28e05;
+    --cat-fun: #e24d8b;
+    --cat-subscriptions: #0aac23;
+    --cat-gifts: #9887ef;
+    --cat-housing: #b48c64;
+    --cat-other: #6b7587;
+    --on-cat-food: #0b1020; --on-cat-subscriptions: #0b1020; --on-cat-gifts: #0b1020; --on-cat-other: #ffffff; --on-cat-housing: #0b1020;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Tell the browser which scheme is on, so its own controls (date picker icon, scrollbars, checkboxes)
+   are drawn light-on-dark in dark mode instead of black on navy. */
+:root { color-scheme: light dark; }
+
+/* Dropdowns: our own chevron with room to breathe, instead of the browser arrow jammed against the edge.
+   Unlayered on purpose, so the right padding beats a px-* utility. Grey works on both backgrounds. */
+select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a93a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  padding-right: 2.25rem;
 }
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-back: var(--back);
+  --font-sans: var(--font-hanken);
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-hanken), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; /* digits line up and don't jump when amounts change */
+}
+
+/* Every button and button-like link answers a press: a quick shrink, released with ease-out (Colby, Dec 15). */
+button, [role="button"], .pressable {
+  touch-action: manipulation; /* no double-tap zoom delay on phones */
+  transition: transform 150ms ease-out, background-color 150ms ease-out, opacity 150ms ease-out;
+}
+button:not(:disabled):active, [role="button"]:active, .pressable:active {
+  transform: scale(0.97);
+  transition-duration: 70ms;
+}
+/* press-inner: the hit area stays put and only its inside shrinks (round + button). */
+button.press-inner:active { transform: none; }
+.press-inner > * { transition: transform 150ms ease-out; }
+.press-inner:active > * { transform: scale(0.94); transition-duration: 70ms; }
+
+/* The + steps aside while the bulk-edit or Undo bar is up, so they never overlap. */
+.fab { transition: opacity 150ms ease-out, translate 200ms ease-out; }
+body:has(.dock > *) .fab { opacity: 0; translate: 0 1rem; pointer-events: none; }
+
+/* The ring follows the element's own corners (no fixed radius). In the base layer, so a field's own
+   focus style (outline-none + an ink ring) wins instead of stacking two rings. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  button:active, [role="button"]:active, .pressable:active, .press-inner:active > * { transform: none; opacity: 0.7; }
+}
+
+/* Hide amounts (the eye button): each amount becomes a solid bar, like a bank app's "••••".
+   Blur leaked big numbers; a bar keeps the layout and shows nothing. Showing again needs the PIN. */
+html.hide-amounts .amount {
+  color: transparent !important;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: 0.25em;
+  width: fit-content;
+  user-select: none;
+}
+html.hide-amounts .amount * { color: transparent !important; }
+
+/* Pop-ups (Modal). Entrances ease in over the iOS sheet curve; exits are quicker and plainer.
+   The rule on [open] times the opening; the base rule times the closing. */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  transition: translate 220ms ease-in, opacity 160ms ease-in, scale 160ms ease-in,
+    overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+dialog.sheet[open] {
+  transition: translate 500ms var(--ease-sheet), opacity 200ms ease-out, scale 260ms var(--ease-sheet),
+    overlay 500ms allow-discrete, display 500ms allow-discrete;
+}
+dialog.sheet::backdrop {
+  background: rgb(8 12 20 / 0);
+  transition: background-color 220ms, overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+dialog.sheet[open]::backdrop { background: rgb(8 12 20 / 0.45); }
+@starting-style { dialog.sheet[open]::backdrop { background: rgb(8 12 20 / 0); } }
+
+/* Phone: slides up from below, and the page behind shrinks a little, like an iOS sheet. */
+@media (width < 40rem) {
+  dialog.sheet { translate: 0 100%; }
+  dialog.sheet[open] { translate: 0 0; }
+  @starting-style { dialog.sheet[open] { translate: 0 100%; } }
+  body > main { transition: scale 500ms var(--ease-sheet), border-radius 500ms var(--ease-sheet); transform-origin: 50% 0; }
+  body:has(dialog.sheet[open]) > main { scale: 0.94; border-radius: 16px; overflow: hidden; }
+}
+/* Desktop: centred, pops in from 96% with a fade. */
+@media (width >= 40rem) {
+  dialog.sheet { margin: auto; width: calc(100% - 2rem); max-width: var(--sheet-width, 32rem); border-radius: 20px; opacity: 0; scale: 0.96; }
+  dialog.sheet[open] { opacity: 1; scale: 1; }
+  @starting-style { dialog.sheet[open] { opacity: 0; scale: 0.96; } }
+}
+dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
+/* Exit (Modal adds .closing, waits 220ms, then closes): the opening motion in reverse, quicker and plainer.
+   After .instant, so a panel opened with `n` still animates out. */
+dialog.sheet[open].closing {
+  translate: 0 100%;
+  transition: translate 220ms cubic-bezier(0.4, 0, 1, 1), opacity 180ms ease-in, scale 200ms ease-in;
+}
+dialog.sheet[open].closing::backdrop { background: rgb(8 12 20 / 0); transition: background-color 220ms ease-in; }
+body:has(dialog.sheet.closing) > main { scale: 1; border-radius: 0; }
+@media (width >= 40rem) {
+  dialog.sheet[open].closing { translate: 0 8px; opacity: 0; scale: 0.97; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* A plain fade only (Apple's reduced-motion guidance): no slide, no scale. */
+  dialog.sheet, dialog.sheet[open], dialog.sheet[open].closing { translate: 0 0; scale: 1; }
+  body:has(dialog.sheet[open]) > main { scale: 1; }
+}
+
+/* Menus (filter, month grid): sit under their button where the browser can anchor them; elsewhere they open centred.
+   Each button sets its own anchor name and its menu points at it. */
+.filter-anchor { anchor-name: --filter; }
+.month-anchor { anchor-name: --month; }
+.menu-popover { margin: auto; }
+.more-anchor { anchor-name: --more; }
+@supports (position-area: bottom) {
+  .menu-popover { position-anchor: --filter; margin: 6px 0 0; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-block; }
+  .menu-popover.for-month { position-anchor: --month; }
+  .menu-popover.for-more { position-anchor: --more; }
+  .menu-popover.for-recent { position-anchor: --recent; position-area: bottom span-left; }
+}
+.recent-anchor { anchor-name: --recent; }
+/* Phone: the Recent list is a sheet from the bottom, full width (thumb reach), not a menu under a small button. */
+@media (width < 40rem) {
+  .menu-popover.for-recent { position-area: none; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 70dvh;
+    border-radius: 20px 20px 0 0; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  /* More sits at the right edge of the phone tab row, so its menu opens leftward. */
+  .menu-popover.for-more { position-area: bottom span-left; }
+}
+
+/* The backdrop photo: clear at the edges, softened behind the middle where content sits, and a little more
+   at the top so the nav and page titles read on plain colour. */
+.backdrop-photo { object-position: 50% 45%; }
+.backdrop-wash {
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--canvas) 80%, transparent), transparent 30%),
+    radial-gradient(ellipse 62% 70% at 50% 45%, color-mix(in srgb, var(--canvas) 78%, transparent) 30%, color-mix(in srgb, var(--canvas) 25%, transparent) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  .backdrop-photo { object-position: 50% 70%; filter: saturate(0.9); }
+}
+
+/* Scroll to reveal: rows fade up as they scroll into view (Apple's product pages; CSS scroll-driven, no JS). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+/* One motion for everything that slides or resizes in answer to a choice (the type tabs, strip
+   segments and bars): long enough to follow with the eye, settling softly at the end. */
+.slide {
+  transition: transform 450ms var(--ease-sheet), width 450ms var(--ease-sheet), height 300ms var(--ease-sheet),
+    opacity 200ms ease-out, box-shadow 200ms ease-out, background 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .slide { transition-duration: 1ms; } }
+/* Switching what a panel shows (another account): the new content settles in instead of snapping. */
+.swap-in { animation: swap-in 320ms var(--ease-sheet) both; }
+@keyframes swap-in { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .swap-in { animation-duration: 120ms; } @keyframes swap-in { from { opacity: 0; } } }
+
+/* Small controls keep their look but get a 44px hit area on touch screens (Apple's minimum; UI audit Dec 17).
+   An invisible ::after grows the tap target around the centre. */
+.tap { position: relative; }
+@media (pointer: coarse) {
+  .tap::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%; }
+}
+
+/* Home's month and account switches (Switcher): the old view stays on screen, dimmed a little, while the new one
+   loads. The dim waits 120ms, so a fast switch never flickers. */
+.switch-dim { transition: opacity 200ms ease-out; }
+[data-pending] .switch-dim { opacity: 0.6; transition-delay: 120ms; }
+/* A bar that wasn't there before grows in from nothing, like the others glide to their new width. */
+@starting-style { .grow-in { width: 0 !important; } }
+
+/* Transactions: a deleted row folds to nothing (real height, so the rows below glide up
+   instead of jumping under the cursor). */
+.row-out {
+  interpolate-size: allow-keywords;
+  overflow: hidden;
+  pointer-events: none;
+  animation: row-out 280ms var(--ease-sheet) forwards;
+}
+@keyframes row-out { to { height: 0; padding-block: 0; border-bottom-width: 0; opacity: 0; } }
+/* The Add panel's "Added …" toast drops in at the top, then fades away (the form clears it after 2.6s). */
+.saved-toast { animation: saved-toast 2600ms var(--ease-sheet) both; }
+@keyframes saved-toast {
+  from { opacity: 0; translate: 0 -8px; }
+  10%, 85% { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes saved-toast { from, to { opacity: 1; } }
+  .row-out { animation: none; display: none; }
+}
+/* .slide for things placed with `translate` (Home's strip): they glide to a new offset too. */
+.glide {
+  transition: translate 450ms var(--ease-sheet), width 450ms var(--ease-sheet), height 300ms var(--ease-sheet),
+    opacity 200ms ease-out, box-shadow 200ms ease-out, background 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .glide { transition-duration: 1ms; } }

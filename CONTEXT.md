@@ -10,14 +10,14 @@ Colby is replacing his Google Sheet budget tracker with a single-user Next.js + 
 import. v2 = automatic bank sync.
 
 ## Status
-- **Active:** M4 sheet import (branch `m4-import`). The import has run: 450 rows from 9 month tabs are in the live DB (`source = import`), all 70 monthly category totals matched the sheet. 324 rows sit on "Credit (unspecified)" for Colby to reassign. Next: M5 dashboard. M3 merged in #6, #8, #10; M2 in #5. Follow-ups: #9, #11, #12 (phone fit, parked). Migration 0002 (`split_people`) applied to the live DB. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
+- **Active:** M5 dashboard (branch `m5-dashboard`, PR #14). M4 sheet import is done. The import ran: 450 rows from 9 month tabs are in the live DB (`source = import`), all 70 monthly category totals matched the sheet. 324 rows sit on "Credit (unspecified)" for Colby to reassign. M3 merged in #6, #8, #10; M2 in #5. Follow-ups: #9, #11, #12 (phone fit, parked). Migration 0002 (`split_people`) applied to the live DB. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
 - **Done:** product and plan grilling (all decisions are in SPEC.md).
 - **Pairing:** Colby derives logic, Claude codes (CLAUDE.md). Colby wrote `src/lib/balance.ts`.
 - **Known drift:** live DB has RLS on all 13 tables, but migration 0000 doesn't enable it on the 4 Better Auth tables. Add a migration before any fresh rebuild.
 - **Open questions:** v2 sync provider (Teller / Plaid / iOS Shortcuts / CSV / Gmail); real app name before M6.
 
 ## Key decisions cheat-sheet
-- Accounts: CapOne Savor, BofA Unlimited Cash (credit); BofA checking; Cash; Apple Cash; WBL
+- Accounts: CapOne Savor, BofA Unlimited Cash (credit); BofA checking; Cash; Apple Cash; Venmo; WBL
   (ClinCard prepaid); Pibank HYSA; Fidelity brokerage + Roth IRA; legacy "Credit (unspecified)".
 - Transaction types: expense / income / transfer / reimbursement (linked to the original expense).
 - Card payoff and investing deposits = transfers, never spending.

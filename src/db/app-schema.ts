@@ -4,11 +4,13 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   check,
   date,
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -77,6 +79,30 @@ export const tag = pgTable(
   (t) => [uniqueIndex("tag_user_name").on(t.userId, sql`lower(${t.name})`)],
 ).enableRLS();
 
+export const groupKind = pgEnum("group_kind", ["event", "chapter"]);
+
+// Groups of transactions (Colby, Dec 16–17). An event has dates (a trip, move-in week, a formal); a chapter is a
+// stretch of life, like an internship, and may still be open (no end date). A transaction can be in one event AND one
+// chapter (a work trip during an internship). The table and its link column keep their first names (trip, trip_id):
+// "Trips" became "Events" on Dec 17, and renaming them would rewrite the table for no gain.
+export const txnGroup = pgTable(
+  "trip",
+  {
+    id: id(),
+    userId: userId(),
+    kind: groupKind("kind").notNull().default("event"),
+    name: text("name").notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }), // empty = still going (chapters only)
+    ...timestamps,
+  },
+  (t) => [
+    index("trip_user_start").on(t.userId, t.startDate),
+    check("trip_dates_in_order", sql`${t.endDate} is null or ${t.endDate} >= ${t.startDate}`),
+    check("trip_has_end", sql`${t.kind} = 'chapter' or ${t.endDate} is not null`),
+  ],
+).enableRLS();
+
 export const transaction = pgTable(
   "transaction",
   {
@@ -102,8 +128,13 @@ export const transaction = pgTable(
     }),
     owedCents: integer("owed_cents"),
     owedBy: text("owed_by"),
+    // Settle-up's "mark settled" (Colby, Dec 18): what's left of owed_cents won't be chased (forgiven, paid in cash).
+    settledAt: timestamp("settled_at"),
     // Head count for an even split, so editing can show it again. Empty when "owed" was typed by hand.
     splitPeople: integer("split_people"),
+    // Deleting an event or chapter keeps its transactions, unlinked.
+    eventId: text("trip_id").references(() => txnGroup.id, { onDelete: "set null" }),
+    chapterId: text("chapter_id").references(() => txnGroup.id, { onDelete: "set null" }),
     source: txnSource("source").notNull().default("manual"),
     externalId: text("external_id"),
     ...timestamps,
@@ -191,3 +222,31 @@ export const pushSubscription = pgTable("push_subscription", {
   auth: text("auth").notNull(),
   ...timestamps,
 }).enableRLS();
+
+// One row per user (Colby, Dec 16): the PIN that shows hidden amounts, and the home page's widget layout.
+export const userSettings = pgTable("user_settings", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  pinHash: text("pin_hash"), // "salt:hash" from scrypt; never the PIN itself
+  pinFailures: integer("pin_failures").notNull().default(0),
+  pinLockedUntil: timestamp("pin_locked_until"), // 5 wrong PINs lock it for a while
+  homeLayout: jsonb("home_layout"), // [{ id, size }] in order; null = the default layout
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}).enableRLS();
+
+// Auto-categorize (Colby, Dec 18): a description containing `match` gets this category when it has none.
+export const categoryRule = pgTable("category_rule", {
+  id: id(),
+  userId: userId(),
+  match: text("match").notNull(),
+  categoryId: text("category_id").notNull().references(() => category.id, { onDelete: "cascade" }),
+  subcategoryId: text("subcategory_id"),
+  ...timestamps,
+}, (t) => [uniqueIndex("category_rule_user_match").on(t.userId, sql`lower(${t.match})`)]).enableRLS();
+
+// Subscriptions you added or removed by hand (Colby, Dec 18), by the same key the finder groups on.
+export const subscriptionPin = pgTable("subscription_pin", {
+  userId: userId(),
+  key: text("key").notNull(),
+  keep: boolean("keep").notNull(), // true: always a subscription; false: never
+  ...timestamps,
+}, (t) => [primaryKey({ columns: [t.userId, t.key] })]).enableRLS();

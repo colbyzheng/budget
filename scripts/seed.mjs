@@ -3,7 +3,7 @@
 import postgres from "postgres";
 import { ACCOUNTS, CATEGORIES, findUserId } from "./db-common.mjs";
 
-const sql = postgres(process.env.DATABASE_URL, { prepare: false, onnotice: () => {} });
+const sql = postgres(process.env.DATABASE_URL, { prepare: false, max_pipeline: 1, onnotice: () => {} });
 try {
   const u = { id: await findUserId(sql) };
   await sql.begin(async (tx) => {

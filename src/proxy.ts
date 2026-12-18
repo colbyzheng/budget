@@ -10,6 +10,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // The manifest and icons stay public: the phone fetches them when installing, before any sign-in.
-  matcher: ["/((?!sign-in|api/auth|_next/static|_next/image|favicon.ico|manifest.webmanifest$|icon$|apple-icon$).*)"],
+  // The manifest, icons and service worker stay public: the phone fetches them when installing, before any sign-in.
+  matcher: ["/((?!sign-in|api/auth|_next/static|_next/image|favicon.ico|backdrops/|manifest.webmanifest$|icon$|apple-icon$|sw\.js$).*)"],
 };

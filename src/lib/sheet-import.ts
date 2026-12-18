@@ -17,6 +17,10 @@ export type MappedRow = {
 };
 
 const CATEGORIES = ["Food", "Transport", "Event/Tickets", "Purchases", "Fun", "Subscriptions", "Gifts"];
+// The app's name for a sheet category. "Event/Tickets" became "Tickets" (Dec 17) so "Event" means a grouping.
+// Rows keep the sheet's name until they are written, so their import ids (which hash it) never change.
+const APP_NAME: Record<string, string> = { "Event/Tickets": "Tickets" };
+export const appCategory = (sheetName: string) => APP_NAME[sheetName] ?? sheetName;
 // "Form of Transaction" → account. The sheet only says "Credit", not which card.
 const FORMS: Record<string, string> = {
   Credit: "Credit (unspecified)", Debit: "BofA Checking", Cash: "Cash", WBL: "WBL (ClinCard)",
@@ -84,7 +88,7 @@ export function categoryTotals(rows: MappedRow[]): Map<string, number> {
 }
 
 /** One id per row, built from what the row says, so re-running the import skips rows it already added.
- *  Identical rows (two $2.90 Septa trips the same day) get #1, #2, so neither is mistaken for a repeat. */
+ *  Identical rows (two $2.90 Septa events the same day) get #1, #2, so neither is mistaken for a repeat. */
 export function importIds(rows: MappedRow[]): string[] {
   const seen = new Map<string, number>();
   return rows.map((r) => {

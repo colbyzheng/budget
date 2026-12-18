@@ -19,3 +19,12 @@ export function rankParents(expenses: OwedExpense[], amountCents: number) {
         b.date.localeCompare(a.date),
     );
 }
+
+/** The "Pays back" choices: the ranked owed expenses, plus the expense this row already pays back even if
+ *  nobody owes on it (imported paybacks link to plain expenses). Without it the select would show "Not linked"
+ *  and a save would quietly drop the link. */
+export function parentChoices(expenses: OwedExpense[], amountCents: number, linked?: { id: string; date: string; description: string }) {
+  const ranked = rankParents(expenses, amountCents);
+  if (!linked || ranked.some((p) => p.id === linked.id)) return ranked;
+  return [{ ...linked, owedBy: null, owedCents: 0, reimbursedCents: 0, remainingCents: 0 }, ...ranked];
+}

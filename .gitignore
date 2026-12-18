@@ -21,3 +21,7 @@ npm-debug.log*
 
 # local sheet export
 /import/
+
+# Agent test login (Colby's saved session) and Playwright MCP scratch: never commit
+.auth/
+.playwright-mcp/
