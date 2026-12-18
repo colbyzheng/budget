@@ -8,8 +8,8 @@ import { Icon } from "./ui-icon";
 
 // The four you use every day stay in the bar; the rest sit under More (Dec 18), so a phone fits them all.
 const MAIN = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/balances", name: "Balances" }, { href: "/events", name: "Events" }];
-const MORE = [{ href: "/chapters", name: "Chapters" }, { href: "/settle-up", name: "Settle up" }, { href: "/subscriptions", name: "Subscriptions" },
-  { href: "/year", name: "Year in review" }, { href: "/transactions/import", name: "Import" }, { href: "/transactions/rules", name: "Rules" }];
+const MORE = [{ href: "/budgets", name: "Budgets" }, { href: "/chapters", name: "Chapters" }, { href: "/settle-up", name: "Settle up" },
+  { href: "/subscriptions", name: "Subscriptions" }, { href: "/year", name: "Year in review" }, { href: "/transactions/import", name: "Import" }, { href: "/transactions/rules", name: "Rules" }, { href: "/settings", name: "Settings" }];
 const isHere = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 const tab = (here: boolean) => `pressable relative px-2 py-3 text-sm font-medium sm:px-3 ${here ? "text-ink" : "text-muted hover:text-ink"}`;
 const underline = <span aria-hidden className="absolute inset-x-2 bottom-1.5 h-0.5 rounded-full bg-ink sm:inset-x-3" />;

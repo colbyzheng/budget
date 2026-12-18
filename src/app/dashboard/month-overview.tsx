@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { categoryColor, categoryInk } from "@/lib/category-color";
 import { formatCents } from "@/lib/money";
+import { budgetUse } from "@/lib/budgets";
 import type { Spending } from "@/lib/spending";
+import { BudgetBar } from "./budget-bar";
 import { card, monthName, ordinal, splitCents } from "./ui";
 
 type Props = {
@@ -13,11 +15,12 @@ type Props = {
   last: { month: string; byToday: number | null; total: number };
   today: number | null; // day of the month when `month` is the current one
   accountId?: string; // the account chip that's on, carried into category links
+  limits?: Record<string, number>; // category id → this month's budget, cents (left out while an account chip narrows the view)
 };
 /** The month as one number and one strip (the dashboard's central idea, Dec 15). Every other view is a lens on this.
  *  Spending is always net of what friends paid back (YNAB / Copilot / Monarch; no app shows a gross switch, Dec 18).
  *  Green "+" means money coming in and nothing else. */
-export function MonthOverview({ month, categories, last, today, accountId }: Props) {
+export function MonthOverview({ month, categories, last, today, accountId, limits = {} }: Props) {
   const [focus, setFocus] = useState<string | null>(null); // category under the pointer: lights up its strip segment
 
   const amount = (c: Spending) => c.spentCents;
@@ -99,6 +102,7 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
         {[...shown, ...gotBack].map((c) => {
           const color = categoryColor(c.name);
           const positive = amount(c) > 0;
+          const limit = limits[c.id];
           return (
             <li key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}>
               <Link href={`/categories/${c.id}?month=${month}${accountId ? `&account=${accountId}` : ""}`}
@@ -114,7 +118,9 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
                     {positive ? formatCents(amount(c)) : <span className="text-back">+{formatCents(-c.spentCents)}</span>}
                   </span>
                 </div>
-                {positive && (
+                {/* With a budget the bar fills against the limit; without, against the biggest category. */}
+                {positive && limit != null && <BudgetBar name={c.name} thick={focus === c.id} {...budgetUse(limit, amount(c))} />}
+                {positive && limit == null && (
                   <div className="mt-2 flex items-center gap-3">
                     <div className={`flex-1 overflow-hidden rounded-full bg-line/70 transition-[height] duration-200 ease-out ${focus === c.id ? "h-3" : "h-1.5"}`}>
                       <div className="slide h-full rounded-full"

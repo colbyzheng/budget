@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
 import { patchError, type BulkPatch } from "@/lib/bulk";
+import { monthNet, pushIfCrossed } from "@/lib/push";
 import { requireUserId } from "@/lib/session";
 import { parseTxnInput, toFields, type TxnInput } from "@/lib/txn-input";
 
@@ -11,12 +12,14 @@ const refresh = () => revalidatePath("/", "layout");
 export type ActionState = { ok: boolean; message: string } | null;
 
 /** Shared by create and edit: who → valid? → yours? → write → refresh. */
-async function save(formData: FormData, write: (userId: string, t: TxnInput) => Promise<boolean>, editingId?: string): Promise<ActionState> {
+async function save(formData: FormData, write: (userId: string, t: TxnInput) => Promise<boolean>, editingId?: string, alert = true): Promise<ActionState> {
   const userId = await requireUserId();
+  const before = alert ? monthNet(userId) : null; // read alongside the checks below, so the $500 alert adds no wait
   const parsed = parseTxnInput(Object.fromEntries([...formData].map(([k, v]) => [k, String(v)])));
   if (!parsed.ok) return { ok: false, message: parsed.error };
   if (editingId && parsed.value.reimbursesId === editingId) return { ok: false, message: "A reimbursement can't pay back itself." };
   if (!(await ownsRefs(userId, parsed.value))) return { ok: false, message: "Unknown account, category, or parent." };
+  const start = await before;
   try {
     if (!(await write(userId, parsed.value))) return { ok: false, message: "Transaction not found." };
   } catch (e) {
@@ -24,6 +27,7 @@ async function save(formData: FormData, write: (userId: string, t: TxnInput) => 
     return { ok: false, message: "Couldn't save. Check the fields and try again." };
   }
   refresh();
+  pushIfCrossed(userId, start);
   return { ok: true, message: "Saved." };
 }
 
@@ -69,6 +73,7 @@ export async function undoDelete(d: DeletedTxn): Promise<ActionState> {
   const data = new FormData();
   for (const [k, v] of Object.entries(toFields(d.row))) data.set(k, v);
   const clean = { ...d, childIds: d.childIds.filter((x) => typeof x === "string").slice(0, 500) };
-  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id);
+  // No $500 push: Undo puts back spending that was already counted (and alerted) before the delete.
+  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id, false);
   return result?.ok ? { ok: true, message: "Restored." } : result;
 }

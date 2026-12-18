@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { budgetRows } from "@/db/budgets";
 import { spendingSums } from "@/db/queries";
 import { getSettings } from "@/db/settings";
 import { listGroups } from "@/db/groups";
+import { limitsFor } from "@/lib/budgets";
 import { todayLocal } from "@/lib/dates";
 import { monthRange } from "@/lib/filters";
 import { requireUserId } from "@/lib/session";
@@ -18,6 +20,7 @@ import { Weekday } from "./dashboard/weekday";
 import { EventsWidget } from "./dashboard/events-widget";
 import { WidgetBoard } from "./dashboard/widget-board";
 import { MonthPicker } from "./month-picker";
+import { SpendBanner } from "./spend-banner";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -33,10 +36,11 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonthNow, i - 23)); // the month picker's range
 
   // One query covers the two years; everything below is cut from it.
-  const [all, settings, events] = await Promise.all([
+  const [all, settings, events, budgets] = await Promise.all([
     spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonthNow)[1]),
     getSettings(userId),
     listGroups(userId, "event"),
+    budgetRows(userId, month),
   ]);
   const accounts = spendingBy(inMonth(all, month), "account");
   const accountId = one(params.account);
@@ -63,6 +67,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const widgets = {
     overview: (
       <MonthOverview month={month} today={day} accountId={picked} categories={categories}
+        limits={picked ? undefined : Object.fromEntries(limitsFor(budgets, month))}
         last={{ month: lastMonth, total: lastDays.at(-1) ?? 0, byToday: day ? lastDays[Math.min(day, lastDays.length) - 1] : null }} />
     ),
     pace: <PaceChart key={`${month}-${picked}`} month={month} days={cumulativeByDay(sums, month)} today={day} comparisons={comparisons} />,
@@ -84,6 +89,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
 
   return (
     <>
+      {/* The warning is about this month across every account, so it ignores the chip and only shows on this month. */}
+      {month === thisMonthNow && <SpendBanner totalCents={totalSpent(inMonth(all, month))} today={today} />}
       {/* key: a new month resets the year grid to that month's year */}
       <MonthPicker key={month} month={month} first={months[0] ?? month} last={thisMonthNow} accountId={picked}
         totals={Object.fromEntries(span.map((m) => [m, totalSpent(inMonth(sums, m))]))} />

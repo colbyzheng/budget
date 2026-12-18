@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { appRowsFor, insertImported, listRules, ownsAccountAndCategories, type ImportRow } from "@/db/features";
 import { getEntryOptions } from "@/db/queries";
 import { newBankRows, type BankRow } from "@/lib/bank-import";
+import { monthNet, pushIfCrossed } from "@/lib/push";
 import { categorize } from "@/lib/rules";
 import { requireUserId } from "@/lib/session";
 import { suggestCategory } from "@/lib/suggest";
@@ -32,12 +33,15 @@ export async function previewImport(accountId: string, rows: BankRow[]): Promise
 /** Adds the ticked rows. Same checks as the form: yours, expenses have a category, real dates and amounts. */
 export async function commitImport(accountId: string, rows: ImportRow[]): Promise<{ ok: boolean; message: string }> {
   const userId = await requireUserId();
+  const before = monthNet(userId); // read alongside the checks, so the $500 alert adds no wait
   const valid = rows.every((r) => isDate(r.date) && Number.isInteger(r.amountCents) && r.amountCents > 0
     && ["expense", "income", "reimbursement"].includes(r.type) && (r.type !== "expense" || r.categoryId));
   if (!valid) return { ok: false, message: "Every expense needs a category." };
   if (!(await ownsAccountAndCategories(userId, accountId, rows.flatMap((r) => (r.categoryId ? [r.categoryId] : [])))))
     return { ok: false, message: "Unknown account or category." };
+  const start = await before;
   const n = await insertImported(userId, accountId, rows.map((r) => ({ ...r, description: r.description.slice(0, 200) })));
   revalidatePath("/", "layout");
+  pushIfCrossed(userId, start);
   return { ok: true, message: `Added ${n} transaction${n === 1 ? "" : "s"}.` };
 }

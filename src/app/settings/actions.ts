@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { deletePushSubscription, type PushKeys, savePushSubscription } from "@/db/push";
 import { getSettings, saveSettings } from "@/db/settings";
 import { hashPin, PIN_LOCK_MS, PIN_TRIES, pinMatches, validPin } from "@/lib/pin";
 import { requireUserId } from "@/lib/session";
@@ -47,5 +48,21 @@ export async function saveLayout(layout: unknown): Promise<PinResult> {
   if (!parsed) return { ok: false, message: "Couldn't save that layout." };
   await saveSettings(userId, { homeLayout: parsed });
   revalidatePath("/");
+  return { ok: true };
+}
+
+/** The Notifications switch: saves this device's push subscription (or removes it) for the signed-in user. */
+export async function savePush(s: PushKeys): Promise<PinResult> {
+  const userId = await requireUserId();
+  const ok = [s?.endpoint, s?.p256dh, s?.auth].every((v) => typeof v === "string" && v.length > 0 && v.length < 1000)
+    && s.endpoint.startsWith("https://");
+  if (!ok) return { ok: false, message: "Couldn't turn on notifications." };
+  await savePushSubscription(userId, { endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth });
+  return { ok: true };
+}
+
+export async function removePush(endpoint: string): Promise<PinResult> {
+  if (typeof endpoint !== "string") return { ok: false };
+  await deletePushSubscription(await requireUserId(), endpoint);
   return { ok: true };
 }

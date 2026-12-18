@@ -9,7 +9,7 @@ import { Icon } from "./ui-icon";
 
 type Opt = { id: string; name: string };
 type Item = { key: string; label: string; hint: string; href: string; dot?: string };
-const PAGES: [string, string][] = [["Home", "/"], ["Transactions", "/transactions"], ["Balances", "/balances"], ["Settle up", "/settle-up"],
+const PAGES: [string, string][] = [["Home", "/"], ["Transactions", "/transactions"], ["Balances", "/balances"], ["Budgets", "/budgets"], ["Settle up", "/settle-up"],
   ["Subscriptions", "/subscriptions"], ["Year in review", "/year"], ["Events", "/events"], ["Chapters", "/chapters"],
   ["Import from bank", "/transactions/import"], ["Rules", "/transactions/rules"]];
 
