@@ -1,7 +1,7 @@
 // Balances (Colby, Dec 17: "follow the spreadsheet"). Each account starts from its latest balance you entered
 // (a snapshot), then Colby's accountBalance (balance.ts) adds every transaction after that date.
 // Credit cards go below $0, which is what you owe. Net worth = everything added up.
-// The sheet's Card / Cash / Other columns are the buckets below, so the totals can be checked against it.
+// Accounts group by what the money is (Monarch / Empower): spendable cash, cards you owe on, money put away.
 
 import { accountBalance, type BalanceTxn as Txn } from "./balance";
 
@@ -10,10 +10,10 @@ export type BalanceTxn = Txn & { date: string };
 export type Snapshot = { accountId: string; date: string; balanceCents: number };
 export type Account = { id: string; name: string; kind: AccountKind };
 
-export const BUCKETS = { card: "Bank & cards", cash: "Cash", other: "Prepaid", saved: "Savings & investing" } as const;
+export const BUCKETS = { cash: "Cash", credit: "Credit cards", saved: "Savings & investing" } as const;
 export type Bucket = keyof typeof BUCKETS;
 export const bucketOf = (kind: AccountKind): Bucket =>
-  kind === "cash" ? "cash" : kind === "prepaid" ? "other" : kind === "savings" || kind === "investment" ? "saved" : "card";
+  kind === "credit" || kind === "legacy" ? "credit" : kind === "savings" || kind === "investment" ? "saved" : "cash";
 
 /** Each account's balance at the end of `on`: its latest snapshot up to then, plus what happened after it.
  *  Credit snapshots are typed as what you owe (positive), so they count as negative. */
