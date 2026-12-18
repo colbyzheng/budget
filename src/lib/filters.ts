@@ -10,7 +10,11 @@ export type Filters = {
   eventId?: string;
   chapterId?: string;
   q?: string; // text in the description
+  flow?: Flow; // the tabs: money out, money in, or moving your own money
 };
+
+export const FLOWS = { out: "Out", in: "In", transfer: "Transfers" } as const;
+export type Flow = keyof typeof FLOWS;
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -21,6 +25,7 @@ export function parseFilters(params: Params): Filters {
   };
   const month = get("month");
   const type = get("type");
+  const flow = get("flow");
   return {
     month: month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined,
     accountId: get("account"),
@@ -30,6 +35,7 @@ export function parseFilters(params: Params): Filters {
     eventId: get("event"),
     chapterId: get("chapter"),
     q: get("q")?.slice(0, 100),
+    flow: flow && flow in FLOWS ? (flow as Flow) : undefined,
   };
 }
 

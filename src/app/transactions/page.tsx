@@ -1,8 +1,11 @@
 import { Suspense } from "react";
-import { getEntryOptions, listTransactions } from "@/db/queries";
+import { getEntryOptions, listTransactions, spendingSums } from "@/db/queries";
 import { todayLocal } from "@/lib/dates";
-import { parseFilters } from "@/lib/filters";
+import { monthRange, parseFilters } from "@/lib/filters";
+import { formatCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
+import { addMonths, inMonth, totalSpent } from "@/lib/spending";
+import { MonthPicker } from "../month-picker";
 import { FilterBar } from "./filter-bar";
 import { TransactionTable } from "./transaction-table";
 
@@ -11,13 +14,44 @@ export const metadata = { title: "Transactions · Budget" };
 // Session + DB reads happen per request, so they stream in behind Suspense (Cache Components rule).
 async function Content({ searchParams }: { searchParams: PageProps<"/transactions">["searchParams"] }) {
   const userId = await requireUserId();
-  const filters = parseFilters(await searchParams);
-  const [options, rows] = await Promise.all([getEntryOptions(userId), listTransactions(userId, filters)]);
   const today = todayLocal();
+  const thisMonth = today.slice(0, 7);
+  const asked = parseFilters(await searchParams);
+  // One month per page (Lunch Money): this month unless you pick another. A search looks through all of them.
+  const filters = asked.q ? asked : { ...asked, month: asked.month && asked.month <= thisMonth ? asked.month : thisMonth };
+  const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonth, i - 23));
+  const [options, rows, sums, monthRows] = await Promise.all([
+    getEntryOptions(userId),
+    listTransactions(userId, filters, 1000),
+    spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonth)[1]),
+    // The header's totals ignore the tab, so In / Out don't change when you switch tabs.
+    filters.flow ? listTransactions(userId, { ...filters, flow: undefined }, 1000) : null,
+  ]);
+  const all = monthRows ?? rows;
+  const moneyIn = all.filter((r) => r.type === "income").reduce((t, r) => t + r.amountCents, 0);
+  const spent = all.reduce((t, r) => t + (r.type === "expense" ? r.amountCents : r.type === "reimbursement" ? -r.amountCents : 0), 0);
+  const firstIdx = span.findIndex((m) => inMonth(sums, m).length > 0);
+  // Keep the other filters (tab, account, category…) when the month changes.
+  const keep = new URLSearchParams(Object.entries({ flow: filters.flow, account: filters.accountId, category: filters.categoryId,
+    subcategory: filters.subcategoryId, event: filters.eventId, chapter: filters.chapterId }).filter((e): e is [string, string] => !!e[1])).toString();
+
   return (
     <>
+      {filters.month ? (
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <MonthPicker key={filters.month} month={filters.month} first={span[Math.max(0, firstIdx)]} last={thisMonth} base="/transactions"
+            params={keep} totals={Object.fromEntries(span.map((m) => [m, totalSpent(inMonth(sums, m))]))} />
+          <dl className="flex gap-6 text-sm">
+            <div><dt className="text-muted">Spending</dt><dd className="amount text-lg font-semibold tabular-nums">{formatCents(spent)}</dd></div>
+            <div><dt className="text-muted">In</dt><dd className="amount text-lg font-semibold tabular-nums text-back">+{formatCents(moneyIn)}</dd></div>
+            <div><dt className="text-muted">Transactions</dt><dd className="text-lg font-semibold tabular-nums">{all.length}</dd></div>
+          </dl>
+        </div>
+      ) : (
+        <p className="mb-5 text-lg font-semibold">{rows.length} result{rows.length === 1 ? "" : "s"} for &ldquo;{filters.q}&rdquo;</p>
+      )}
       <FilterBar filters={filters} today={today} {...options} />
-      {/* key: a new filter remounts the table, which clears any ticked rows (Colby, Dec 4) */}
+      {/* key: a new filter remounts the table, which clears any ticked rows and plays its fade-in (Colby, Dec 4) */}
       <TransactionTable key={JSON.stringify(filters)} rows={rows} {...options} today={today} />
     </>
   );

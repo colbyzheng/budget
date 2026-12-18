@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { categoryColor } from "@/lib/category-color";
-import { recentMonths, type Filters } from "@/lib/filters";
+import { FLOWS, recentMonths, type Filters, type Flow } from "@/lib/filters";
 import { TXN_TYPES } from "@/lib/txn-input";
 import { Icon } from "../ui-icon";
 
@@ -33,18 +33,21 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
   const LABEL: Record<Key, string> = { month: "Month", account: "Account", type: "Type", category: "Category", subcategory: "Subcategory", event: "Event", chapter: "Chapter" };
 
   /** Change one filter and reload the list. A new category drops the old subcategory (it belonged to the old one). */
-  const go = (key: Key | "q", value?: string) => {
-    const p = new URLSearchParams(Object.entries({ ...values, q: filters.q }).filter((e): e is [string, string] => !!e[1]));
+  const go = (key: Key | "q" | "flow", value?: string) => {
+    const p = new URLSearchParams(Object.entries({ ...values, q: filters.q, flow: filters.flow }).filter((e): e is [string, string] => !!e[1]));
     if (value) p.set(key, value); else p.delete(key);
     if (key === "category") p.delete("subcategory");
+    if (key === "q" && value) p.delete("month"); // a search looks through every month
     router.push(`/transactions${p.size ? `?${p}` : ""}`);
   };
 
-  // F opens the filter menu (Linear's shortcut), unless you're typing.
+  // F opens the filter menu (Linear's shortcut), / jumps to search, unless you're typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.key !== "f" || e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      if (e.key === "/") { e.preventDefault(); document.getElementById("txn-search")?.focus(); return; }
+      if (e.key !== "f") return;
       e.preventDefault();
       setAdding(null);
       menu.current?.showPopover();
@@ -56,12 +59,27 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
   // After the list re-renders (a new step), put focus on its first real choice.
   const focusFirst = () => requestAnimationFrame(() => menu.current?.querySelector<HTMLButtonElement>("[data-choice]")?.focus());
 
-  const active = (Object.keys(values) as Key[]).filter((k) => values[k]);
-  const open = (Object.keys(values) as Key[]).filter((k) => !values[k] && choices[k].length > 0);
+  // Month has its own ‹ › pager and the tabs cover type, so neither is a chip here.
+  const chipKeys = (Object.keys(values) as Key[]).filter((k) => k !== "month" && k !== "type");
+  const active = chipKeys.filter((k) => values[k]);
+  const open = chipKeys.filter((k) => !values[k] && choices[k].length > 0);
+  const tabs: (Flow | "")[] = ["", ...(Object.keys(FLOWS) as Flow[])];
+  const tab = tabs.indexOf(filters.flow ?? "");
   const nameOf = (k: Key, id: string) => choices[k].find((o) => o.id === id)?.name ?? "…";
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* All · Out · In · Transfers: one pill slides to the chosen tab (same motion as the form's type tabs). */}
+      <div role="tablist" aria-label="Show" className="relative grid grid-cols-4 rounded-full bg-line/70 p-1 text-sm font-medium"
+        style={{ "--i": tab } as React.CSSProperties}>
+        <span aria-hidden className="slide absolute inset-y-1 left-1 w-[calc(25%-2px)] translate-x-[calc(var(--i)*100%)] rounded-full bg-surface shadow-sm" />
+        {tabs.map((f, i) => (
+          <button key={f || "all"} type="button" role="tab" aria-selected={tab === i} onClick={() => go("flow", f)}
+            className={`relative min-h-8 rounded-full px-3.5 transition-colors duration-300 pointer-coarse:min-h-10 ${tab === i ? "text-ink" : "text-muted hover:text-ink"}`}>
+            {f ? FLOWS[f] : "All"}
+          </button>
+        ))}
+      </div>
       {active.map((k) => (
         <span key={k} className="flex h-9 items-center rounded-full bg-surface text-sm shadow-[inset_0_0_0_1px_var(--line)]">
           <span className="pl-3.5 text-muted">{LABEL[k]} is</span>
@@ -123,7 +141,7 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
       </div>
 
       <SearchBox value={filters.q} onSearch={(q) => go("q", q)} />
-      {(active.length > 0 || filters.q) && (
+      {(active.length > 0 || filters.q || filters.flow) && (
         <button type="button" onClick={() => router.push("/transactions")} className="h-9 rounded-full px-3 text-sm text-muted hover:text-ink">
           Clear
         </button>
@@ -135,10 +153,11 @@ export function FilterBar({ filters, today, accounts, categories, subcategories,
 /** Description search: runs when you press Enter or leave the box. */
 function SearchBox({ value, onSearch }: { value?: string; onSearch: (q: string) => void }) {
   return (
-    <label className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)] sm:max-w-64">
+    <label className="ml-auto flex h-9 min-w-40 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)] sm:max-w-64">
       <Icon size={14} d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" />
-      <input type="search" placeholder="Search description" defaultValue={value} aria-label="Search description"
+      <input id="txn-search" type="search" placeholder="Search all months" defaultValue={value} aria-label="Search all months"
         className="w-full bg-transparent outline-none placeholder:text-muted"
+        aria-keyshortcuts="/"
         onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())}
         onBlur={(e) => e.currentTarget.value.trim() !== (value ?? "") && onSearch(e.currentTarget.value.trim())} />
     </label>

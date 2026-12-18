@@ -89,6 +89,8 @@ function filterWhere(userId: string, f: Filters) {
     when(f.categoryId, () => eq(transaction.categoryId, f.categoryId!)),
     when(f.subcategoryId, () => eq(transaction.subcategoryId, f.subcategoryId!)),
     when(f.type, () => eq(transaction.type, f.type!)),
+    // Tabs: In is income and paybacks (anything that brings money to you).
+    when(f.flow, () => inArray(transaction.type, f.flow === "out" ? ["expense"] : f.flow === "in" ? ["income", "reimbursement"] : ["transfer"])),
     // Escape % and _ so they match literally, not as wildcards.
     when(f.eventId, () => eq(transaction.eventId, f.eventId!)),
     when(f.chapterId, () => eq(transaction.chapterId, f.chapterId!)),
