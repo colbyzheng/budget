@@ -6,6 +6,7 @@ import { monthRange, parseFilters } from "@/lib/filters";
 import { formatCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
 import { addMonths, inMonth, totalSpent } from "@/lib/spending";
+import { Switcher } from "../dashboard/switcher";
 import { MonthPicker } from "../month-picker";
 import { FilterBar } from "./filter-bar";
 import { TransactionTable } from "./transaction-table";
@@ -54,7 +55,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
   );
 
   return (
-    <>
+    // Tabs, filters and months switch in place: the old list stays, dimmed, until the new one fades in (as on Home).
+    <Switcher>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         {filters.month ? (
           <MonthPicker key={filters.month} month={filters.month} first={span[Math.max(0, firstIdx)]} last={thisMonth} base="/transactions"
@@ -67,8 +69,10 @@ async function Content({ searchParams }: { searchParams: PageProps<"/transaction
       </div>
       <FilterBar filters={filters} month={month} today={today} {...options} />
       {/* key: a new filter remounts the table, which clears any ticked rows and plays its fade-in (Colby, Dec 4) */}
-      <TransactionTable key={JSON.stringify(filters)} rows={rows} openId={typeof params.open === "string" ? params.open : undefined} {...options} today={today} />
-    </>
+      <div className="switch-dim">
+        <TransactionTable key={JSON.stringify(filters)} rows={rows} openId={typeof params.open === "string" ? params.open : undefined} {...options} today={today} />
+      </div>
+    </Switcher>
   );
 }
 

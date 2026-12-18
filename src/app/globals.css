@@ -194,9 +194,10 @@ body:has(dialog.sheet.closing) > main { scale: 1; border-radius: 0; }
   .menu-popover.for-recent { position-anchor: --recent; position-area: bottom span-left; }
 }
 .recent-anchor { anchor-name: --recent; }
-/* Phone: the Recent list is a sheet from the bottom, full width (thumb reach), not a menu under a small button. */
+/* Phone: the Recent list and the event/chapter picker are sheets from the bottom, full width (thumb reach),
+   not menus under a small button. */
 @media (width < 40rem) {
-  .menu-popover.for-recent { position-area: none; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 70dvh;
+  .menu-popover.for-recent, .menu-popover.as-sheet { position-area: none; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 70dvh;
     border-radius: 20px 20px 0 0; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
   /* More sits at the right edge of the phone tab row, so its menu opens leftward. */
   .menu-popover.for-more { position-area: bottom span-left; }
@@ -280,3 +281,17 @@ body:has(dialog.sheet.closing) > main { scale: 1; border-radius: 0; }
     opacity 200ms ease-out, box-shadow 200ms ease-out, background 300ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) { .glide { transition-duration: 1ms; } }
+
+/* Transactions: each day's pinned header is a tinted band, a level above its rows. Mixed with the opaque surface,
+   so rows scrolling under it never show through (light and dark). */
+.day-band { background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+@media (prefers-color-scheme: dark) { .day-band { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); } }
+/* Balances: the net worth total sits on a tinted panel inside the hero card (anchored, not floating in white space),
+   and its change since last month is a soft chip beside it (up tints money-in green). */
+.nw-up { background: color-mix(in srgb, var(--back) 12%, transparent); }
+.nw-down { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.nw-panel { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
+/* Phone: the floating + and 🔍 (56px, 24px up) sit over the page's last rows; leave room so the end scrolls clear of them. */
+@media (width < 40rem) {
+  body > main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+}

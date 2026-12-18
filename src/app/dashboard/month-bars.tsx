@@ -20,7 +20,8 @@ export function MonthBars({ month, accountId, base = "/", title = "Month by mont
     const r = row.current, c = current.current;
     if (r && c) r.scrollLeft = c.offsetLeft - r.clientWidth / 2 + c.offsetWidth / 2;
   }, [month]);
-  const top = Math.max(1, ...months.map((m) => m.total));
+  // Scaled by what the bars stack (positive categories only), not the net total, so no bar outgrows the chart.
+  const top = Math.max(1, ...months.map((m) => m.categories.reduce((t, c) => t + Math.max(c.spentCents, 0), 0)));
   const [full, setFull] = useState(false);
 
   return (

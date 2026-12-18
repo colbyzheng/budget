@@ -9,7 +9,8 @@ import { categoryHref } from "@/lib/filters";
 import { formatCents, formatWhole } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
 import { inMonth, spendingBy, totalSpent } from "@/lib/spending";
-import { card, cardTitle, monthName, splitCents } from "../dashboard/ui";
+import { card, cardTitle, monthName } from "../dashboard/ui";
+import { Hero } from "../hero";
 import { Icon } from "../ui-icon";
 
 export const metadata = { title: "Year in review · Budget" };
@@ -40,7 +41,6 @@ async function Year({ searchParams }: PageProps<"/year">) {
   const active = months.filter((m) => m.cents > 0);
   const top = active.reduce((a, b) => (b.cents > a.cents ? b : a), active[0] ?? { m: `${year}-01`, cents: 0 });
   const yearEvents = events.filter((e) => e.startDate.startsWith(year) && e.spentCents > 0).sort((a, b) => b.spentCents - a.spentCents);
-  const [dollars, cents] = splitCents(Math.max(0, spent));
   const prev = String(Number(year) - 1), next = String(Number(year) + 1);
 
   return (
@@ -51,36 +51,25 @@ async function Year({ searchParams }: PageProps<"/year">) {
         {year < thisYear && <Link href={`/year?year=${next}`} aria-label={next} className="pressable flex size-10 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink"><Icon d="M7.5 5l5 5-5 5" size={18} /></Link>}
       </nav>
 
-      <section className="grid gap-x-12 gap-y-6 sm:grid-cols-[auto_1fr] sm:items-end">
-        <div>
-          <p className="text-sm font-medium text-muted">Spent</p>
-          <p className="amount text-[clamp(3.5rem,11vw,6.5rem)] font-bold leading-[0.9] tracking-[-0.045em] tabular-nums">
-            {dollars}<span className="text-[0.4em] font-semibold tracking-normal text-muted">{cents}</span>
-          </p>
-          {back > 0 && <p className="amount mt-3 text-sm text-muted"><span className="font-medium text-back">+{formatCents(back)}</span> from friends</p>}
-        </div>
-        <dl className="flex flex-wrap gap-x-10 gap-y-3 sm:justify-end">
-          <div><dt className="text-sm text-muted">Earned</dt><dd className="amount text-2xl font-semibold tabular-nums text-back">+{formatCents(income)}</dd></div>
-          <div><dt className="text-sm text-muted">Kept</dt><dd className="amount text-2xl font-semibold tabular-nums">{formatCents(income - spent)}</dd></div>
-          <div><dt className="text-sm text-muted">Transactions</dt><dd className="text-2xl font-semibold tabular-nums">{count}</dd></div>
-        </dl>
-      </section>
+      <Hero label="Spent" cents={Math.max(0, spent)}
+        under={back > 0 && <span className="amount"><span className="font-medium text-back">+{formatCents(back)}</span> from friends</span>}
+        stats={[{ label: "Earned", value: `+${formatCents(income)}`, back: true }, { label: "Kept", value: formatCents(income - spent) }, { label: "Transactions", value: count }]} />
 
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
       <section className={`${card} flex flex-col lg:col-span-2`}>
         <h2 className={cardTitle}>Month by month</h2>
         {/* Fills the card's height beside "Where it went" on desktop. */}
-        <div className="mt-6 grid h-44 grid-cols-12 items-end gap-1.5 sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
+        <div className="mt-4 grid h-44 grid-cols-12 items-end gap-1.5 sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
           {months.map(({ m, cents: c, parts, stacked }) => (
             <Link key={m} href={`/?month=${m}`} className="group flex h-full flex-col justify-end gap-2 text-center" aria-label={`${monthName(m)}: ${formatCents(c)}`}>
-              {m === top.m && c > 0 && <span className="amount text-[11px] font-semibold tabular-nums max-sm:hidden">{formatWhole(c)}</span>}
+              {m === top.m && c > 0 && <span className="amount text-xs font-semibold tabular-nums max-sm:hidden">{formatWhole(c)}</span>}
               {/* The biggest month in full colour; the rest softer until hovered. */}
               <span className={`slide flex w-full flex-col-reverse overflow-hidden rounded-md ${m === top.m ? "" : "opacity-55 group-hover:opacity-100"}`}
                 style={{ height: `${(stacked / tallest) * 100}%`, minHeight: stacked > 0 ? 4 : 0 }}
                 title={parts.map((p) => `${p.name} ${formatCents(p.spentCents)}`).join("\n")}>
                 {parts.map((p) => <span key={p.id} className="block border-t border-surface first:border-t-0" style={{ height: `${(p.spentCents / stacked) * 100}%`, background: categoryColor(p.name) }} />)}
               </span>
-              <span className="text-[11px] text-muted">{monthName(m, true).slice(0, 1)}<span className="max-sm:hidden">{monthName(m, true).slice(1)}</span></span>
+              <span className="text-xs text-muted">{monthName(m, true).slice(0, 1)}<span className="max-sm:hidden">{monthName(m, true).slice(1)}</span></span>
             </Link>
           ))}
         </div>
@@ -110,7 +99,7 @@ async function Year({ searchParams }: PageProps<"/year">) {
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <section className={card}>
           <h2 className={cardTitle}>Biggest purchases</h2>
-          <ol className="mt-3 divide-y divide-line">
+          <ol className="mt-1.5 divide-y divide-line">
             {biggest.map((b) => (
               <li key={b.id} className="flex items-baseline gap-3 py-2.5 text-sm">
                 <span className="min-w-0 flex-1 truncate font-medium">{b.description || b.category}</span>
@@ -123,7 +112,7 @@ async function Year({ searchParams }: PageProps<"/year">) {
           {yearEvents.length > 0 && (
             <section className={card}>
               <h2 className={cardTitle}>Events</h2>
-              <ul className="mt-3 divide-y divide-line">
+              <ul className="mt-1.5 divide-y divide-line">
                 {yearEvents.slice(0, 5).map((e) => (
                   <li key={e.id}><Link href={`/events/${e.id}`} className="flex items-baseline gap-3 py-2.5 text-sm hover:text-ink">
                     <span className="min-w-0 flex-1 truncate font-medium">{e.name}</span>

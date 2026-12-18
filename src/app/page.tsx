@@ -56,15 +56,14 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const day = month === thisMonthNow ? Number(today.slice(8, 10)) : null;
   const lastDays = cumulativeByDay(sums, lastMonth);
 
-  // What Pace can compare with: only periods that have data (history starts April 2026).
+  // Pace compares with the average running total of the last 1, 3, 6 or 12 months, using the months that have data
+  // (history starts April 2026, so 1Y averages fewer for now). A period with no data stays in the control, disabled.
   const has = (m: string) => inMonth(sums, m).length > 0;
-  const prior3 = [1, 2, 3].map((n) => addMonths(month, -n));
-  const yearAgo = addMonths(month, -12);
-  const comparisons: Comparison[] = [
-    has(lastMonth) && { id: "last", label: monthName(lastMonth), short: monthName(lastMonth, true), days: lastDays },
-    prior3.every(has) && { id: "avg3", label: "3-month avg", short: "3-mo avg", days: averageDays(prior3.map((m) => cumulativeByDay(sums, m))) },
-    has(yearAgo) && { id: "year", label: `${monthName(yearAgo, true)} ${yearAgo.slice(0, 4)}`, short: `${monthName(yearAgo, true)} ${yearAgo.slice(2, 4)}`, days: cumulativeByDay(sums, yearAgo) },
-  ].filter((c): c is Comparison => !!c);
+  const comparisons: Comparison[] = ([[1, "1M"], [3, "3M"], [6, "6M"], [12, "1Y"]] as const).map(([n, label]) => {
+    const months = Array.from({ length: n }, (_, i) => addMonths(month, -1 - i)).filter(has);
+    return { id: label, label, short: n === 1 ? monthName(lastMonth, true) : `${n === 12 ? "1-yr" : `${n}-mo`} avg`,
+      days: months.length ? averageDays(months.map((m) => cumulativeByDay(sums, m))) : [] };
+  });
 
   const categories = spendingBy(inMonth(sums, month), "category");
   const monthEnd = day ? today : `${month}-${daysIn(month)}`; // last day counted for "by day of the week"

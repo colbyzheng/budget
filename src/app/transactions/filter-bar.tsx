@@ -1,22 +1,25 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useOptimistic, useRef, useState } from "react";
 import { categoryColor } from "@/lib/category-color";
 import { FLOWS, recentMonths, UNCATEGORIZED, type Filters, type Flow } from "@/lib/filters";
 import { TXN_TYPES } from "@/lib/txn-input";
 import { Icon } from "../ui-icon";
+import { useSwitch } from "../dashboard/switcher";
 
 type Opt = { id: string; name: string };
+type Group = Opt & { startDate: string; endDate: string | null }; // an event or chapter, newest first
 // `month`: the month on screen, kept in the address even while a search looks through all months.
-type Props = { filters: Filters; month: string; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[]; events: Opt[]; chapters: Opt[] };
+type Props = { filters: Filters; month: string; today: string; accounts: Opt[]; categories: Opt[]; subcategories: (Opt & { categoryId: string })[]; events: Group[]; chapters: Group[] };
 type Key = "month" | "account" | "type" | "category" | "subcategory" | "event" | "chapter";
 
 /** Linear-style filters (Dec 15): each one reads as a sentence chip, "Category is Food". Click the value to
  *  change it, ✕ to drop it, "Filter" (or press F) to add one. Everything lives in the address, as before. */
 export function FilterBar({ filters, month, today, accounts, categories, subcategories, events, chapters }: Props) {
-  const router = useRouter();
+  const switchTo = useSwitch(); // the old list stays on screen, dimmed, until the new one is ready (as on Home)
+  const [flow, setFlow] = useOptimistic(filters.flow); // the tab pill slides at once, before the new list arrives
   const menu = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState<Key | null>(null); // second step of the menu: picking a value
+  const [anchor, setAnchor] = useState("--filter"); // what the menu opens under: the Filter button or a chip
 
   const values: Record<Key, string | undefined> = {
     month, account: filters.accountId, type: filters.type,
@@ -40,9 +43,10 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
       .filter((e): e is [string, string] => !!e[1]));
     if (value) p.set(key, value); else p.delete(key);
     if (key === "category") p.delete("subcategory");
-    const url = `/transactions${p.size ? `?${p}` : ""}`;
-    if (key === "q") router.replace(url, { scroll: false }); else router.push(url);
+    switchTo(`/transactions${p.size ? `?${p}` : ""}`, key === "flow" ? () => setFlow(value as Flow | undefined) : undefined, key === "q");
   };
+  /** Open the menu, under `at`, at step 1 or straight at one filter's choices. */
+  const openMenu = (at: string, step: Key | null = null) => { setAnchor(at); setAdding(step); menu.current?.showPopover(); };
 
   // F opens the filter menu (Linear's shortcut), / jumps to search, unless you're typing.
   useEffect(() => {
@@ -52,8 +56,7 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
       if (e.key === "/") { e.preventDefault(); document.getElementById("txn-search")?.focus(); return; }
       if (e.key !== "f") return;
       e.preventDefault();
-      setAdding(null);
-      menu.current?.showPopover();
+      openMenu("--filter");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -67,7 +70,8 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
   const active = chipKeys.filter((k) => values[k]);
   const open = chipKeys.filter((k) => !values[k] && choices[k].length > 0);
   const tabs: (Flow | "")[] = ["", ...(Object.keys(FLOWS) as Flow[])];
-  const tab = tabs.indexOf(filters.flow ?? "");
+  const tab = tabs.indexOf(flow ?? "");
+  const groupKey = adding === "event" || adding === "chapter" ? adding : null; // hundreds of these: a search box, not a list
   const nameOf = (k: Key, id: string) => choices[k].find((o) => o.id === id)?.name ?? "…";
 
   return (
@@ -86,7 +90,13 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
       {active.map((k) => (
         <span key={k} className="flex h-9 items-center rounded-full bg-surface text-sm shadow-[inset_0_0_0_1px_var(--line)]">
           <span className="pl-3.5 text-muted">{LABEL[k]} is</span>
-          {/* The value is a real select laid over the text, so changing it uses the phone's own picker. */}
+          {k === "event" || k === "chapter" ? (
+            <button type="button" onClick={() => openMenu(`--chip-${k}`, k)} style={{ anchorName: `--chip-${k}` } as React.CSSProperties}
+              className="ml-1 max-w-48 truncate rounded-full px-1.5 py-1 font-medium hover:bg-line/60">
+              {nameOf(k, values[k]!)}
+            </button>
+          ) : (
+          // The value is a real select laid over the text, so changing it uses the phone's own picker.
           <label className="relative ml-1 flex items-center gap-1.5 rounded-full px-1.5 py-1 font-medium hover:bg-line/60 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink">
             {k === "category" && <span aria-hidden className="size-2 rounded-full" style={{ background: categoryColor(nameOf(k, values[k]!)) }} />}
             {nameOf(k, values[k]!)}
@@ -95,6 +105,7 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
               {choices[k].map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
+          )}
           <button type="button" aria-label={`Remove ${LABEL[k]} filter`} onClick={() => go(k)}
             className="mr-0.5 flex size-8 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
             <Icon size={12} d="M5 5l10 10M15 5L5 15" />
@@ -103,7 +114,7 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
       ))}
 
       {open.length > 0 && (
-        <button type="button" popoverTarget="filter-menu" onClick={() => setAdding(null)}
+        <button type="button" onClick={() => openMenu("--filter")}
           className="filter-anchor flex h-9 items-center gap-1.5 rounded-full border border-dashed border-muted/40 px-3 text-sm text-muted hover:bg-surface hover:text-ink">
           <Icon size={14} d="M10 4v12M4 10h12" />
           Filter
@@ -121,7 +132,9 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
           const i = items.indexOf(document.activeElement as HTMLButtonElement);
           items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
         }}
-        className="menu-popover max-h-80 w-56 overflow-y-auto rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[0_12px_32px_rgb(0_0_0/0.14)]">
+        style={{ positionAnchor: anchor } as React.CSSProperties}
+        className={`menu-popover rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[0_12px_32px_rgb(0_0_0/0.14)] ${
+          groupKey ? "as-sheet w-80" : "max-h-80 w-56 overflow-y-auto"}`}>
         {/* Step 2 says which filter you're picking, with a way back. */}
         {adding && (
           <button type="button" role="menuitem" onClick={() => { setAdding(null); focusFirst(); }}
@@ -129,7 +142,11 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
             <Icon size={12} d="M12.5 5l-5 5 5 5" />{LABEL[adding]}
           </button>
         )}
-        {(adding ? choices[adding] : open.map((k) => ({ id: k, name: LABEL[k] }))).map((o) => (
+        {groupKey && (
+          <GroupPicker key={groupKey} label={LABEL[groupKey]} groups={groupKey === "event" ? events : chapters} current={values[groupKey]}
+            year={today.slice(0, 4)} onPick={(id) => { menu.current?.hidePopover(); go(groupKey, id); }} />
+        )}
+        {!groupKey && (adding ? choices[adding] : open.map((k) => ({ id: k, name: LABEL[k] }))).map((o) => (
           <button key={o.id} type="button" role="menuitem" data-choice
             onClick={() => {
               if (!adding) { setAdding(o.id as Key); return focusFirst(); }
@@ -146,7 +163,7 @@ export function FilterBar({ filters, month, today, accounts, categories, subcate
       <SearchBox value={filters.q} inMonth={!!filters.inMonth} onSearch={(q) => go("q", q)}
         onScope={() => go("scope", filters.inMonth ? undefined : "month")} />
       {(active.length > 0 || filters.q || filters.flow) && (
-        <button type="button" onClick={() => router.push("/transactions")} className="h-9 rounded-full px-3 text-sm text-muted hover:text-ink">
+        <button type="button" onClick={() => switchTo("/transactions", () => setFlow(undefined))} className="h-9 rounded-full px-3 text-sm text-muted hover:text-ink">
           Clear
         </button>
       )}
@@ -175,5 +192,51 @@ function SearchBox({ value, inMonth, onSearch, onScope }: { value?: string; inMo
         {inMonth ? "This month" : "All months"}
       </button>
     </label>
+  );
+}
+
+const md = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+/** "Mar 3 – Mar 5", "Sep 1 – now" (a chapter still going), with the year when it isn't this one. */
+const dateRange = (g: Group, year: string) =>
+  (g.endDate === g.startDate ? md(g.startDate) : `${md(g.startDate)} – ${g.endDate ? md(g.endDate) : "now"}`) +
+  (g.startDate.startsWith(year) ? "" : `, ${g.startDate.slice(0, 4)}`);
+
+/** Events and chapters can run to hundreds, so picking one is a combobox (Linear's filter search): type to narrow,
+ *  ↑/↓ to move, Enter to pick, Escape closes (the popover's own). Newest first, about 8 rows tall, then it scrolls. */
+function GroupPicker({ label, groups, current, year, onPick }: { label: string; groups: Group[]; current?: string; year: string; onPick: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  const typed = q.trim().toLowerCase();
+  const shown = typed ? groups.filter((g) => g.name.toLowerCase().includes(typed)) : groups;
+  const at = Math.min(active, shown.length - 1);
+  useEffect(() => { list.current?.children[at]?.scrollIntoView({ block: "nearest" }); }, [at]);
+  const optId = (id: string) => `pick-${id}`;
+  return (
+    <>
+      <label className="flex h-10 items-center gap-2 border-b border-line px-2.5 text-muted">
+        <Icon size={14} d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" />
+        <input data-choice value={q} placeholder={`Find ${label.toLowerCase()}`} aria-label={`Find ${label.toLowerCase()}`}
+          role="combobox" aria-expanded aria-controls="pick-list" aria-activedescendant={shown[at] ? optId(shown[at].id) : undefined}
+          onChange={(e) => { setQ(e.target.value); setActive(0); }}
+          onKeyDown={(e) => {
+            const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+            if (step) { e.preventDefault(); e.stopPropagation(); setActive((at + step + shown.length) % Math.max(1, shown.length)); }
+            if (e.key === "Enter" && shown[at]) { e.preventDefault(); onPick(shown[at].id); }
+          }}
+          className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted pointer-coarse:text-base" />
+      </label>
+      <ul ref={list} id="pick-list" role="listbox" aria-label={label} className="max-h-80 overflow-y-auto overscroll-contain py-1 [scrollbar-width:thin]">
+        {shown.map((g, i) => (
+          <li key={g.id} id={optId(g.id)} role="option" aria-selected={i === at} onClick={() => onPick(g.id)} onPointerMove={() => setActive(i)}
+            className={`flex h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 pointer-coarse:h-11 ${i === at ? "bg-canvas" : ""}`}>
+            <span className={`min-w-0 flex-1 truncate ${g.id === current ? "font-semibold" : "font-medium"}`}>{g.name}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted">{dateRange(g, year)}</span>
+            {g.id === current && <Icon size={14} d="M4.5 10.5l3.5 3.5 7.5-8" />}
+          </li>
+        ))}
+        {shown.length === 0 && <li className="px-2.5 py-3 text-muted">No matches</li>}
+      </ul>
+    </>
   );
 }
