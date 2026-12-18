@@ -43,14 +43,16 @@ export function AddPanel(props: React.ComponentProps<typeof EntryForm>) {
         </span>
       </button>
       <Modal open={open} instant={instant} onClose={() => setOpen(false)}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Add transaction</h2>
-          <button type="button" aria-label="Close" onClick={() => setOpen(false)}
-            className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
-            <Icon d="M5 5l10 10M15 5L5 15" size={18} />
-          </button>
-        </div>
-        <EntryForm {...props} />
+        <EntryForm {...props} header={(recent) => (
+          <div className="mb-4 flex items-center gap-2">
+            <h2 className="mr-auto text-lg font-semibold">Add transaction</h2>
+            {recent}
+            <button type="button" aria-label="Close" onClick={() => setOpen(false)}
+              className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+              <Icon d="M5 5l10 10M15 5L5 15" size={18} />
+            </button>
+          </div>
+        )} />
       </Modal>
     </>
   );
