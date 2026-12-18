@@ -206,7 +206,7 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
   from { opacity: 0; transform: translateY(14px); }
 }
 
-/* One motion for everything that slides or resizes in answer to a choice (Net/Gross, the type tabs, strip
+/* One motion for everything that slides or resizes in answer to a choice (the type tabs, strip
    segments and bars): long enough to follow with the eye, settling softly at the end. */
 .slide {
   transition: transform 450ms var(--ease-sheet), width 450ms var(--ease-sheet), height 300ms var(--ease-sheet),

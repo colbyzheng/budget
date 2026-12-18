@@ -14,28 +14,21 @@ type Props = {
   today: number | null; // day of the month when `month` is the current one
   accountId?: string; // the account chip that's on, carried into category links
 };
-const VIEWS = { net: "Net", gross: "Gross" } as const;
-type View = keyof typeof VIEWS;
-
-// Hatched = the part of a category that came back (Gross view). Same hue, so it reads as "part of Food".
-const hatch = (color: string) =>
-  `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 25%, transparent) 3px 6px)`;
-
-/** The month as one number and one strip (the dashboard's central idea, Dec 15). Every other view is a lens on this. */
+/** The month as one number and one strip (the dashboard's central idea, Dec 15). Every other view is a lens on this.
+ *  Spending is always net of what friends paid back (YNAB / Copilot / Monarch; no app shows a gross switch, Dec 18).
+ *  Green "+" means money coming in and nothing else. */
 export function MonthOverview({ month, categories, last, today, accountId }: Props) {
-  const [view, setView] = useState<View>("net");
   const [focus, setFocus] = useState<string | null>(null); // category under the pointer: lights up its strip segment
 
-  const gross = view === "gross";
-  const amount = (c: Spending) => (gross ? c.expenseCents : c.spentCents);
+  const amount = (c: Spending) => c.spentCents;
   const total = categories.reduce((t, c) => t + amount(c), 0);
+  const charged = categories.reduce((t, c) => t + c.expenseCents, 0);
   const back = categories.reduce((t, c) => t + c.reimbursedCents, 0);
-  const shown = categories.filter((c) => amount(c) > 0).sort((a, b) => amount(b) - amount(a)); // biggest first in either view
+  const shown = categories.filter((c) => amount(c) > 0).sort((a, b) => amount(b) - amount(a)); // biggest first
   const gotBack = categories.filter((c) => amount(c) <= 0 && c.reimbursedCents > 0);
 
-  // The pace mark only compares like with like: last month's net, so only in the Net view.
-  const mark = gross ? null : today ? last.byToday : last.total;
-  const scale = Math.max(total, gross ? 0 : last.total, 1);
+  const mark = today ? last.byToday : last.total;
+  const scale = Math.max(total, last.total, 1);
   const longest = Math.max(1, ...shown.map(amount));
   const [dollars, cents] = splitCents(Math.abs(total)); // below $0 means more came back than went out
   const lastName = monthName(last.month);
@@ -47,34 +40,23 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           {/* Apple Card style: a quiet label above the number, one plain sentence below it. */}
-          <p className="mb-1 text-sm font-medium text-muted">
-            {gross ? "Went out" : total < 0 ? "Came back" : "Total spending"}
+          <p className="mb-1 text-sm font-medium text-muted">Spending</p>
+          <p className={`amount text-[clamp(3rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em] ${total < 0 ? "text-back" : ""}`}>
+            {total < 0 ? "+" : ""}{dollars}<span className="text-[0.45em] font-semibold tracking-normal text-muted">{cents}</span>
           </p>
-          <p className="amount text-[clamp(3rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em]">
-            {dollars}<span className="text-[0.45em] font-semibold tracking-normal text-muted">{cents}</span>
-          </p>
+          {back > 0 && (
+            <p className="amount mt-2 text-sm tabular-nums text-muted">
+              {formatCents(charged)} charged · <span className="font-medium text-back">+{formatCents(back)}</span> from friends
+            </p>
+          )}
           <p className="mt-3 text-muted">
-            {gross
-              ? back > 0 && <><span className="amount font-medium text-back">{formatCents(back)}</span> came back, so you spent <span className="amount font-medium text-ink">{formatCents(total - back)}</span>.</>
-              : diff != null && (diff === 0 ? <>The same as {lastName}{today ? " so far" : ""}.</> : (
+            {diff != null && (diff === 0 ? <>The same as {lastName}{today ? " so far" : ""}.</> : (
                 <>
                   <span className={`amount font-medium ${diff > 0 ? "text-ink" : "text-back"}`}>{formatCents(Math.abs(diff))} {diff > 0 ? "more" : "less"}</span>
                   {today ? ` than this point in ${lastName}.` : ` than all of ${lastName}.`}
                 </>
               ))}
           </p>
-        </div>
-        <div role="radiogroup" aria-label="How to count money that came back"
-          className="relative grid grid-cols-2 rounded-full bg-line/70 p-1 text-sm font-medium">
-          <span aria-hidden className="slide absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface shadow-sm"
-            style={{ transform: gross ? "translateX(100%)" : "none" }} />
-          {(Object.keys(VIEWS) as View[]).map((v) => (
-            <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)}
-              title={v === "net" ? "Money that came back is taken off" : "Everything that went out; what came back is hatched"}
-              className={`relative min-h-9 rounded-full px-5 transition-colors duration-300 ${view === v ? "text-ink" : "text-muted hover:text-ink"}`}>
-              {VIEWS[v]}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -93,9 +75,7 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
                   width: `${share * 100}%`,
                   opacity: focus && focus !== c.id ? 0.25 : 1,
                   color: categoryInk(c.name),
-                  background: gross && c.reimbursedCents > 0
-                    ? `linear-gradient(90deg, ${categoryColor(c.name)} ${(c.spentCents / c.expenseCents) * 100}%, transparent 0), ${hatch(categoryColor(c.name))}`
-                    : categoryColor(c.name),
+                  background: categoryColor(c.name),
                 }}>
                 {/* The name shows when the segment is wide enough to hold it; the list below names the rest. */}
                 {share > 0.11 && <span className="truncate text-xs font-semibold">{c.name}</span>}
@@ -129,24 +109,17 @@ export function MonthOverview({ month, categories, last, today, accountId }: Pro
                     <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
                     {c.name}
                   </span>
-                  <span className="amount tabular-nums">
-                    {positive ? formatCents(amount(c)) : <span className="text-back">+{formatCents(-c.spentCents)} back</span>}
+                  <span className="amount flex items-baseline gap-2 tabular-nums">
+                    {positive && c.reimbursedCents > 0 && <span className="text-xs text-back">+{formatCents(c.reimbursedCents)}</span>}
+                    {positive ? formatCents(amount(c)) : <span className="text-back">+{formatCents(-c.spentCents)}</span>}
                   </span>
                 </div>
                 {positive && (
                   <div className="mt-2 flex items-center gap-3">
                     <div className={`flex-1 overflow-hidden rounded-full bg-line/70 transition-[height] duration-200 ease-out ${focus === c.id ? "h-3" : "h-1.5"}`}>
                       <div className="slide h-full rounded-full"
-                        style={{
-                          width: `${(amount(c) / longest) * 100}%`,
-                          background: gross && c.reimbursedCents > 0
-                            ? `linear-gradient(90deg, ${color} ${(c.spentCents / c.expenseCents) * 100}%, transparent 0), ${hatch(color)}`
-                            : color,
-                        }} />
+                        style={{ width: `${(amount(c) / longest) * 100}%`, background: color }} />
                     </div>
-                    {gross && c.reimbursedCents > 0 && (
-                      <span className="text-xs text-back amount tabular-nums">−{formatCents(c.reimbursedCents)}</span>
-                    )}
                   </div>
                 )}
               </Link>
