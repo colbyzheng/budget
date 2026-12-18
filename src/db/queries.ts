@@ -38,7 +38,7 @@ export function owedExpenses(userId: string) {
 export const getEntryOptions = cache(async (userId: string) => {
   const lowerDesc = sql`lower(${transaction.description})`;
   const [accounts, categories, subcategories, owed, history, groups, latest] = await Promise.all([
-    db.select({ id: moneyAccount.id, name: moneyAccount.name })
+    db.select({ id: moneyAccount.id, name: moneyAccount.name, kind: moneyAccount.kind })
       .from(moneyAccount)
       .where(and(eq(moneyAccount.userId, userId), isNull(moneyAccount.archivedAt)))
       .orderBy(moneyAccount.name),
@@ -173,6 +173,12 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
   if (t.eventId) checks.push(countOwned(txnGroup, userId, [t.eventId], eq(txnGroup.kind, "event")).then(one));
   if (t.chapterId) checks.push(countOwned(txnGroup, userId, [t.chapterId], eq(txnGroup.kind, "chapter")).then(one));
   return (await Promise.all(checks)).every(Boolean);
+}
+
+/** True if an expense is paid from a savings or investment account (not allowed). */
+export async function expenseOnSavings(userId: string, t: TxnInput): Promise<boolean> {
+  if (t.type !== "expense") return false;
+  return (await countOwned(moneyAccount, userId, [t.accountId], inArray(moneyAccount.kind, ["savings", "investment"]))) > 0;
 }
 
 export async function insertTransaction(userId: string, t: TxnInput) {

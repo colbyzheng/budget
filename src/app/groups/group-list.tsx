@@ -49,7 +49,7 @@ async function List({ kind }: { kind: GroupKind }) {
                   <p className="text-sm text-muted">{groupDates(t.startDate, t.endDate)}</p>
                   <p className="amount mt-4 text-3xl font-bold tracking-tight tabular-nums">{formatCents(t.spentCents)}</p>
                   <p className="text-sm text-muted">
-                    <span className="amount">{formatCents(Math.round(t.spentCents / groupDays(t.startDate, t.endDate, today)))}</span> a day · {t.count} transaction{t.count === 1 ? "" : "s"}
+                    <span className="amount">{formatCents(Math.round(t.duringCents / groupDays(t.startDate, t.endDate, today)))}</span> a day · {t.count} transaction{t.count === 1 ? "" : "s"}
                     {t.earnedCents > 0 && <> · <span className="amount font-medium text-back">+{formatCents(t.earnedCents)}</span></>}
                   </p>
                 </Link>

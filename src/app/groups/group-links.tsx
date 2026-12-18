@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import type { GroupKind } from "@/db/groups";
 import { signedAmount } from "@/lib/money";
 import type { TxnType } from "@/lib/txn-input";
@@ -13,7 +13,7 @@ const CAP = 8; // suggestions shown before "Show all": a long chapter has hundre
 
 /** What's in it first (where any row can be taken out), then the search with your newest transactions (a flight
  *  booked weeks early), then what's in its dates: nothing ticked, so linking is always a choice. */
-export function GroupLinks({ kind, groupId, linked, suggested, recent }: { kind: GroupKind; groupId: string; linked: Row[]; suggested: Row[]; recent: Row[] }) {
+export function GroupLinks({ kind, groupId, startDate, linked, suggested, recent }: { kind: GroupKind; groupId: string; startDate: string; linked: Row[]; suggested: Row[]; recent: Row[] }) {
   const g = GROUP[kind];
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [all, setAll] = useState(false);
@@ -56,9 +56,15 @@ export function GroupLinks({ kind, groupId, linked, suggested, recent }: { kind:
         <h2 className="mb-2 font-semibold">In this {g.one.toLowerCase()} <span className="font-normal text-muted tabular-nums">{linked.length || ""}</span></h2>
         {linked.length === 0 ? <p className="rounded-2xl bg-surface p-6 text-center text-sm text-muted">Nothing linked yet</p> : (
           <ul className="max-h-[28rem] overflow-y-auto lg:max-h-[calc(100dvh-10rem)] overscroll-contain rounded-2xl bg-surface [scrollbar-width:thin]">
-            {linked.map((r) => row(r,
-              <button type="button" aria-label={`Take out ${r.description || r.type}`} title="Take out" disabled={pending} onClick={() => run([r.id], null)}
-                className={`${iconBtn} text-muted hover:bg-line/60 hover:text-ink`}><Icon size={12} d="M4 10h12" /></button>))}
+            {/* Dated before it starts (booked early): its own group at the end, since they're not on any of its days. */}
+            {[linked.filter((r) => r.date >= startDate), linked.filter((r) => r.date < startDate)].map((rows, i) => rows.length > 0 && (
+              <Fragment key={i}>
+                {i === 1 && <li className="border-t border-line px-4 pb-1 pt-4 text-sm font-semibold text-muted first:border-t-0">Before</li>}
+                {rows.map((r) => row(r,
+                  <button type="button" aria-label={`Take out ${r.description || r.type}`} title="Take out" disabled={pending} onClick={() => run([r.id], null)}
+                    className={`${iconBtn} text-muted hover:bg-line/60 hover:text-ink`}><Icon size={12} d="M4 10h12" /></button>))}
+              </Fragment>
+            ))}
           </ul>
         )}
         {message && <p role="status" className="mt-2 text-sm text-[var(--danger)]">{message}</p>}

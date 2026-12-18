@@ -137,7 +137,8 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
                   </span>
                   <span className="amount flex items-baseline gap-2 tabular-nums">
                     {positive && c.reimbursedCents > 0 && <span className="text-xs text-back">+<Money cents={c.reimbursedCents} /></span>}
-                    {positive ? <Money cents={amount(c)} /> : <span className="text-back">+<Money cents={-c.spentCents} /></span>}
+                    {positive ? <span className={limit != null && amount(c) > limit ? "text-[var(--danger)]" : ""}><Money cents={amount(c)} /></span> : <span className="text-back">+<Money cents={-c.spentCents} /></span>}
+                    {positive && limit != null && <span className="text-muted">/ {formatCents(limit)}</span>}
                   </span>
                 </div>
                 {/* With a budget the bar fills against the limit; without, against the biggest category. */}

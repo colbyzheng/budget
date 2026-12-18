@@ -28,6 +28,8 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
     searchUnlinked(userId, kind, ""),
   ]);
   const total = totalSpent(sums);
+  // Linked purchases dated before the start count in the total but sit in their own "Before" group, not on the days.
+  const before = totalSpent(sums.filter((s) => s.date < group.startDate));
   const cats = spendingBy(sums, "category");
   const earned = linked.filter((r) => r.type === "income").reduce((t, r) => t + r.amountCents, 0);
   const days = groupDays(group.startDate, group.endDate, today);
@@ -36,11 +38,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
   // Day by day for events; week by week for long chapters, so the bars stay readable.
   const step = days > 45 ? 7 : 1;
   const buckets = Array.from({ length: Math.ceil(days / step) }, (_, i) => addDays(group.startDate, i * step));
-  const before = totalSpent(sums.filter((s) => s.date < group.startDate));
-  const bars = [
-    ...(before ? [{ label: "Before", cents: before }] : []),
-    ...buckets.map((b) => ({ label: String(Number(b.slice(8))), cents: totalSpent(sums.filter((s) => s.date >= b && s.date < addDays(b, step))) })),
-  ];
+  const bars = buckets.map((b) => ({ label: String(Number(b.slice(8))), cents: totalSpent(sums.filter((s) => s.date >= b && s.date < addDays(b, step))) }));
   const max = Math.max(1, ...bars.map((b) => b.cents));
 
   return (
@@ -53,7 +51,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
           <p className="amount text-[clamp(2.75rem,7vw,4rem)] font-bold leading-none tracking-[-0.035em]">
             {dollars}<span className="text-[0.45em] font-semibold tracking-normal text-muted">{cents}</span>
           </p>
-          <p className="mt-2 text-muted"><span className="amount font-medium text-ink">{formatCents(Math.round(total / days))}</span> a day</p>
+          <p className="mt-2 text-muted"><span className="amount font-medium text-ink">{formatCents(Math.round((total - before) / days))}</span> a day</p>
         </div>
         {earned > 0 && (
           <div>
@@ -67,7 +65,10 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Donut categories={cats} rows={cats.length} />
         <section className={card}>
-          <h2 className={cardTitle}>{step === 1 ? "Day by day" : "Week by week"}</h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className={cardTitle}>{step === 1 ? "Day by day" : "Week by week"}</h2>
+            {before !== 0 && <p className="text-sm text-muted">Before <span className="amount font-medium text-ink tabular-nums">{formatCents(before)}</span></p>}
+          </div>
           <div className="mt-4 flex h-40 items-end gap-1" data-no-swipe>
             {bars.map((b, i) => (
               <div key={i} className="group flex h-full min-w-0 flex-1 flex-col items-center gap-1" title={`${b.label}: ${formatCents(b.cents)}`}>
@@ -83,7 +84,7 @@ async function Body({ kind, id }: { kind: GroupKind; id: Promise<string> }) {
       </div>
 
       <div className="mt-10">
-        <GroupLinks kind={kind} groupId={group.id} linked={linked} suggested={suggested} recent={recent} />
+        <GroupLinks kind={kind} groupId={group.id} startDate={group.startDate} linked={linked} suggested={suggested} recent={recent} />
       </div>
     </>
   );
