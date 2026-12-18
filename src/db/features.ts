@@ -117,7 +117,7 @@ export async function searchEverything(userId: string, q: string) {
 /** Year in review: income received in the year (spending comes from spendingSums). */
 export async function yearIncome(userId: string, year: string) {
   const rows = await db.select({ cents: transaction.amountCents }).from(transaction)
-    .where(and(eq(transaction.userId, userId), eq(transaction.type, "income"), gte(transaction.date, `${year}-01-01`), lte(transaction.date, `${year}-12-31`), isNull(transaction.reimbursesId)));
+    .where(and(eq(transaction.userId, userId), eq(transaction.type, "income"), gte(transaction.date, `${year}-01-01`), lte(transaction.date, `${year}-12-31`)));
   return rows.reduce((t, r) => t + r.cents, 0);
 }
 
