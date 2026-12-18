@@ -21,6 +21,13 @@ export function newBankRows(bank: BankRow[], app: AppRow[], within = 3): BankRow
   });
 }
 
+// Money in is income (a paycheck) unless it looks like someone paying Colby back.
+const PAYBACK = /venmo|zelle|cash ?app|paypal|payment from|refund/i;
+
+/** A bank row's starting type: money out = expense; money in = a payback only when it clearly is one, else income. */
+export const guessType = (r: BankRow): "expense" | "income" | "reimbursement" =>
+  r.cents > 0 ? "expense" : PAYBACK.test(r.description) ? "reimbursement" : "income";
+
 /** Splits one CSV line, honouring "quoted, fields". */
 function cells(line: string): string[] {
   const out: string[] = [];

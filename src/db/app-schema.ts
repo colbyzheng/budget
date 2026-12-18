@@ -230,6 +230,7 @@ export const userSettings = pgTable("user_settings", {
   pinFailures: integer("pin_failures").notNull().default(0),
   pinLockedUntil: timestamp("pin_locked_until"), // 5 wrong PINs lock it for a while
   homeLayout: jsonb("home_layout"), // [{ id, size }] in order; null = the default layout
+  lastAlertMonth: text("last_alert_month"), // "YYYY-MM" of the last $500 push, so it fires once a month
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }).enableRLS();
 

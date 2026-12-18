@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { removeBudget, saveBudget } from "@/db/budgets";
 import { todayLocal } from "@/lib/dates";
-import { parseCents } from "@/lib/money";
+import { MAX_CENTS, parseCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
 
 /** Inline edit on /budgets: a dollar amount sets this month's limit (and on, until changed); empty removes it.
@@ -13,6 +13,7 @@ export async function setBudget(categoryId: string, input: string): Promise<stri
   else {
     const cents = parseCents(input);
     if (!cents) return "Enter an amount, like 300.";
+    if (cents > MAX_CENTS) return "Budgets go up to $21,474,836.47.";
     if (!(await saveBudget(userId, categoryId, todayLocal().slice(0, 7), cents))) return "Unknown category.";
   }
   revalidatePath("/budgets");
