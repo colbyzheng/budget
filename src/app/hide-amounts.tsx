@@ -29,7 +29,7 @@ export function HideAmounts() {
   return (
     <>
       <button type="button" onClick={click} aria-pressed={on} aria-label={on ? "Show amounts" : "Hide amounts"}
-        className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink">
+        className="flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink">
         <Icon size={18} d={on
           ? "M3 3l14 14M8.6 8.7a2 2 0 0 0 2.7 2.7M5.5 5.6C3.9 6.7 2.7 8.2 2 10c1.5 3.8 4.6 6 8 6 1.5 0 2.9-.4 4.2-1.2M8.4 4.2A8 8 0 0 1 10 4c3.4 0 6.5 2.2 8 6-.4 1-1 2-1.7 2.8"
           : "M2 10c1.5-3.8 4.6-6 8-6s6.5 2.2 8 6c-1.5 3.8-4.6 6-8 6s-6.5-2.2-8-6zM10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"} />

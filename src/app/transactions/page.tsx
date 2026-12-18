@@ -62,7 +62,7 @@ export default function TransactionsPage({ searchParams }: PageProps<"/transacti
   return (
     <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">Transactions</h1>
+        <h1 className="text-3xl font-bold tracking-tight max-[359px]:text-2xl">Transactions</h1>
         <div className="flex gap-1 text-sm font-medium">
           <Link href="/transactions/rules" className="pressable rounded-full px-3 py-2 text-muted hover:bg-line/60 hover:text-ink">Rules</Link>
           <Link href="/transactions/import" className="pressable rounded-full bg-surface px-3.5 py-2 shadow-[inset_0_0_0_1px_var(--line)] hover:shadow-[inset_0_0_0_1px_var(--muted)]">Import</Link>
