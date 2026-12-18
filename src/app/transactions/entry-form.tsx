@@ -8,6 +8,9 @@ import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, updateTransaction, type ActionState } from "./actions";
 
 type Opt = { id: string; name: string };
+/** A past transaction the Add panel offers to repeat. */
+type Recent = { id: string; type: TxnType; date: string; amountCents: number; description: string; accountId: string;
+  toAccountId: string | null; categoryId: string | null; subcategoryId: string | null };
 type Group = Opt & { startDate: string; endDate: string | null };
 /** Events or chapters running on `date` (a chapter with no end is still going). */
 const eventsOn = (groups: Group[], date: string) => groups.filter((t) => t.startDate <= date && (!t.endDate || date <= t.endDate));
@@ -20,6 +23,7 @@ type Props = {
   events: Group[];
   chapters: Group[];
   today: string;
+  recent?: Recent[];
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
   editing?: { id: string; fields: Record<string, string> };
   onDone?: () => void;
@@ -35,11 +39,6 @@ const inputCls =
   "hover:shadow-[inset_0_0_0_1px_var(--muted)] focus:shadow-[inset_0_0_0_1.5px_var(--ink)] " +
   "aria-invalid:shadow-[inset_0_0_0_1.5px_var(--danger)] has-[option[value='']:checked]:text-muted";
 
-const TYPE_HINT: Partial<Record<TxnType, string>> = {
-  reimbursement: "Money back for something you paid. Link it to the expense to take it off your spending.",
-  transfer: "Moving your own money, like paying a card or saving. Never counts as spending.",
-};
-
 /** What must be filled in before saving. Each message says how to fix it (no "invalid input"). */
 function check(v: Record<string, string>): Record<string, string> {
   const e: Record<string, string> = {};
@@ -52,7 +51,7 @@ function check(v: Record<string, string>): Record<string, string> {
   return e;
 }
 
-export function EntryForm({ accounts, categories, subcategories, owed, history, events, chapters, today, editing, onDone }: Props) {
+export function EntryForm({ accounts, categories, subcategories, owed, history, events, chapters, today, recent = [], editing, onDone }: Props) {
   const listId = useId(); // the Add panel and ⋯ edit can both be on the page: ids must differ
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({}); // shown after a Save/Add that didn't pass
@@ -137,10 +136,40 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
   const groupChoices = (list: Group[]) => [...list].sort((a, b) => Number(coversDate(b)) - Number(coversDate(a)))
     .map((g) => ({ id: g.id, name: g.name, dot: coversDate(g) ? "var(--back)" : undefined }));
   const amountCents = parseCents(v.amount ?? "");
+  // Tapping a recent row copies it into the form, dated today-or-whatever-date-is-picked.
+  const repeat = (r: Recent) => {
+    setErrors({});
+    setV((old) => ({ ...old, type: r.type, amount: centsToInput(r.amountCents), description: r.description, accountId: r.accountId,
+      toAccountId: r.toAccountId ?? "", categoryId: r.categoryId ?? "", subcategoryId: r.subcategoryId ?? "", suggested: "" }));
+  };
+  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const catName = new Map(categories.map((c) => [c.id, c.name]));
+  const typed = (v.description ?? "").trim().toLowerCase();
+  const shown = editing ? [] : recent.filter((r) => !typed || r.description.toLowerCase().includes(typed));
 
   return (
     // noValidate: our own messages under each field replace the browser's "Please fill out this field" bubble.
     <form ref={form} noValidate onSubmit={onSubmit} className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+      {shown.length > 0 && (
+        <section aria-label="Recent" className="sm:col-span-2">
+          <h3 className="mb-1.5 text-[13px] font-medium text-muted">Recent</h3>
+          <ul className="max-h-44 overflow-y-auto overscroll-contain rounded-xl shadow-[inset_0_0_0_1px_var(--line)] [scrollbar-width:thin]">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => repeat(r)}
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-line/40 focus-visible:bg-line/50 focus-visible:outline-none pointer-coarse:py-3">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: r.categoryId ? categoryColor(catName.get(r.categoryId) ?? "") : "var(--muted)" }} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{r.description}</span>
+                  <span className="hidden shrink-0 text-muted sm:inline">{accountName.get(r.accountId)}</span>
+                  <span className={`amount w-20 shrink-0 text-right tabular-nums ${r.type === "expense" || r.type === "transfer" ? "" : "text-back"}`}>
+                    {r.type === "expense" || r.type === "transfer" ? "" : "+"}{formatCents(r.amountCents)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {/* One raised thumb slides to the chosen type (iOS segmented control). Gapless grid, so moving by
           its own width (100%) lands exactly on the next cell: column = i % 2 on a phone, i on desktop. */}
       <fieldset className="sm:col-span-2">
@@ -156,7 +185,6 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
             </label>
           ))}
         </div>
-        {TYPE_HINT[type] && <p className="mt-2 text-[13px] text-muted">{TYPE_HINT[type]}</p>}
       </fieldset>
 
       {/* The amount is the point of the form, so it's the biggest thing on it (Cash App / Apple Pay). */}

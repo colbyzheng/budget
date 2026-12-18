@@ -15,7 +15,7 @@ async function List({ kind }: { kind: GroupKind }) {
   return (
     <>
       <NewGroup kind={kind} today={today} />
-      {groups.length === 0 ? <p className="mt-10 text-center text-muted">{g.blurb}</p> : (
+      {groups.length === 0 ? <p className="mt-10 text-center text-muted">No {g.many.toLowerCase()} yet</p> : (
         <ul className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {groups.map((t) => {
             const now = t.startDate <= today && (!t.endDate || today <= t.endDate);
@@ -45,8 +45,7 @@ async function List({ kind }: { kind: GroupKind }) {
 export function GroupList({ kind }: { kind: GroupKind }) {
   return (
     <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <h1 className="mb-2 text-3xl font-bold tracking-tight">{GROUP[kind].many}</h1>
-      <p className="mb-6 max-w-2xl text-muted">{GROUP[kind].blurb}</p>
+      <h1 className="mb-6 text-3xl font-bold tracking-tight">{GROUP[kind].many}</h1>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-line/50" />}><List kind={kind} /></Suspense>
     </main>
   );

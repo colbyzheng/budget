@@ -1,10 +1,8 @@
 import type { GroupKind } from "@/db/groups";
 
 export const GROUP = {
-  event: { one: "Event", many: "Events", base: "/events", example: "Tokyo",
-    blurb: "Anything with dates: a trip, move-in week, a formal. Pick the dates; what you spent then is offered to link." },
-  chapter: { one: "Chapter", many: "Chapters", base: "/chapters", example: "Amazon internship",
-    blurb: "A stretch of life, like an internship or a job: what you earned and spent during it. Leave the end empty while it's still going." },
+  event: { one: "Event", many: "Events", base: "/events", example: "Tokyo" },
+  chapter: { one: "Chapter", many: "Chapters", base: "/chapters", example: "Amazon internship" },
 } satisfies Record<GroupKind, unknown>;
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });

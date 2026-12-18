@@ -19,7 +19,7 @@ import { linkColumn, type GroupKind } from "./groups";
 export const getEntryOptions = cache(async (userId: string) => {
   const reimb = alias(transaction, "reimb"); // the same table, joined to itself
   const lowerDesc = sql`lower(${transaction.description})`;
-  const [accounts, categories, subcategories, owed, history, groups] = await Promise.all([
+  const [accounts, categories, subcategories, owed, history, groups, latest] = await Promise.all([
     db.select({ id: moneyAccount.id, name: moneyAccount.name })
       .from(moneyAccount)
       .where(and(eq(moneyAccount.userId, userId), isNull(moneyAccount.archivedAt)))
@@ -60,8 +60,20 @@ export const getEntryOptions = cache(async (userId: string) => {
       .from(txnGroup)
       .where(eq(txnGroup.userId, userId))
       .orderBy(desc(txnGroup.startDate)),
+    // For the Add panel's "Recent" list: newest rows, deduped below so each purchase shows once.
+    db.select({
+        id: transaction.id, type: transaction.type, date: transaction.date, amountCents: transaction.amountCents,
+        description: transaction.description, accountId: transaction.accountId, toAccountId: transaction.toAccountId,
+        categoryId: transaction.categoryId, subcategoryId: transaction.subcategoryId,
+      })
+      .from(transaction)
+      .where(and(eq(transaction.userId, userId), sql`${transaction.description} <> ''`))
+      .orderBy(desc(transaction.date), desc(transaction.createdAt))
+      .limit(150),
   ]);
-  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[],
+  const seen = new Set<string>();
+  const recent = latest.filter((r) => { const k = `${r.type}:${r.description.trim().toLowerCase()}`; return !seen.has(k) && seen.add(k); }).slice(0, 40);
+  return { accounts, categories, subcategories, owed: owed satisfies OwedExpense[], history: history satisfies PastEntry[], recent,
     events: groups.filter((g) => g.kind === "event"), chapters: groups.filter((g) => g.kind === "chapter") };
 });
 
@@ -260,22 +272,3 @@ export async function spendingSums(userId: string, from: string, to: string, gro
   return rows as SpendingSum[]; // the where clause guarantees only these two types
 }
 
-/** The account cleanup queue (Colby, Dec 17): rows the sheet only called "Credit", plus imported "Debit" rows
- *  (on BofA Checking) that might really be Venmo. A checking row leaves the queue once it's been saved again,
- *  even to the same account, since that bumps updated_at past created_at. */
-export async function reviewQueue(userId: string) {
-  return db.select({
-      id: transaction.id, date: transaction.date, description: transaction.description, type: transaction.type,
-      amountCents: transaction.amountCents, category: category.name, accountId: transaction.accountId, kind: moneyAccount.kind,
-    })
-    .from(transaction)
-    .innerJoin(moneyAccount, eq(moneyAccount.id, transaction.accountId))
-    .leftJoin(category, eq(category.id, transaction.categoryId))
-    .where(and(eq(transaction.userId, userId), or(
-      eq(moneyAccount.kind, "legacy"),
-      and(eq(moneyAccount.kind, "checking"), eq(transaction.source, "import"), inArray(transaction.type, ["expense", "reimbursement"]),
-        sql`${transaction.updatedAt} = ${transaction.createdAt}`),
-    )))
-    .orderBy(transaction.date, transaction.createdAt);
-}
-export type ReviewRow = Awaited<ReturnType<typeof reviewQueue>>[number];
