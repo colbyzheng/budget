@@ -43,6 +43,13 @@
       "when": 1797502511106,
       "tag": "0005_event_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797579252389,
+      "tag": "0006_brave_rocket_raccoon",
+      "breakpoints": true
     }
   ]
 }

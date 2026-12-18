@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   check,
   date,
   foreignKey,
@@ -127,6 +128,8 @@ export const transaction = pgTable(
     }),
     owedCents: integer("owed_cents"),
     owedBy: text("owed_by"),
+    // Settle-up's "mark settled" (Colby, Dec 18): what's left of owed_cents won't be chased (forgiven, paid in cash).
+    settledAt: timestamp("settled_at"),
     // Head count for an even split, so editing can show it again. Empty when "owed" was typed by hand.
     splitPeople: integer("split_people"),
     // Deleting an event or chapter keeps its transactions, unlinked.
@@ -229,3 +232,21 @@ export const userSettings = pgTable("user_settings", {
   homeLayout: jsonb("home_layout"), // [{ id, size }] in order; null = the default layout
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }).enableRLS();
+
+// Auto-categorize (Colby, Dec 18): a description containing `match` gets this category when it has none.
+export const categoryRule = pgTable("category_rule", {
+  id: id(),
+  userId: userId(),
+  match: text("match").notNull(),
+  categoryId: text("category_id").notNull().references(() => category.id, { onDelete: "cascade" }),
+  subcategoryId: text("subcategory_id"),
+  ...timestamps,
+}, (t) => [uniqueIndex("category_rule_user_match").on(t.userId, sql`lower(${t.match})`)]).enableRLS();
+
+// Subscriptions you added or removed by hand (Colby, Dec 18), by the same key the finder groups on.
+export const subscriptionPin = pgTable("subscription_pin", {
+  userId: userId(),
+  key: text("key").notNull(),
+  keep: boolean("keep").notNull(), // true: always a subscription; false: never
+  ...timestamps,
+}, (t) => [primaryKey({ columns: [t.userId, t.key] })]).enableRLS();

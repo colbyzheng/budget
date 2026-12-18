@@ -14,10 +14,28 @@ import { linkColumn, type GroupKind } from "./groups";
 
 // Every query takes userId and filters by it (no RLS policies; see SPEC "Users and access").
 
+/** Each owed expense not marked settled + the sum of reimbursements already linked to it
+ *  (the form's "Pays back" list and Settle up). */
+export function owedExpenses(userId: string) {
+  const reimb = alias(transaction, "reimb"); // the same table, joined to itself
+  return db.select({
+      id: transaction.id,
+      date: transaction.date,
+      description: transaction.description,
+      owedBy: transaction.owedBy,
+      amountCents: transaction.amountCents,
+      owedCents: sql<number>`${transaction.owedCents}`,
+      reimbursedCents: sql<number>`coalesce(sum(${reimb.amountCents}), 0)::int`,
+    })
+    .from(transaction)
+    .leftJoin(reimb, eq(reimb.reimbursesId, transaction.id))
+    .where(and(eq(transaction.userId, userId), isNotNull(transaction.owedCents), isNull(transaction.settledAt)))
+    .groupBy(transaction.id);
+}
+
 /** Everything the entry form's dropdowns need, loaded in parallel. */
 // cache(): the layout (Add panel) and /transactions both ask for this; one DB trip per request.
 export const getEntryOptions = cache(async (userId: string) => {
-  const reimb = alias(transaction, "reimb"); // the same table, joined to itself
   const lowerDesc = sql`lower(${transaction.description})`;
   const [accounts, categories, subcategories, owed, history, groups, latest] = await Promise.all([
     db.select({ id: moneyAccount.id, name: moneyAccount.name })
@@ -32,19 +50,7 @@ export const getEntryOptions = cache(async (userId: string) => {
       .from(subcategory)
       .where(eq(subcategory.userId, userId))
       .orderBy(subcategory.name),
-    // Each owed expense + the sum of reimbursements already linked to it.
-    db.select({
-        id: transaction.id,
-        date: transaction.date,
-        description: transaction.description,
-        owedBy: transaction.owedBy,
-        owedCents: sql<number>`${transaction.owedCents}`,
-        reimbursedCents: sql<number>`coalesce(sum(${reimb.amountCents}), 0)::int`,
-      })
-      .from(transaction)
-      .leftJoin(reimb, eq(reimb.reimbursesId, transaction.id))
-      .where(and(eq(transaction.userId, userId), isNotNull(transaction.owedCents)))
-      .groupBy(transaction.id),
+    owedExpenses(userId),
     // For auto-suggest: each (type, description) once, at its newest use.
     db.selectDistinctOn([transaction.type, lowerDesc], {
         type: transaction.type,

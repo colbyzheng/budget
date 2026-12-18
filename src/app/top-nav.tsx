@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { HideAmounts } from "./hide-amounts";
 import { SignOutButton } from "./sign-out-button";
 
-const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/events", name: "Events" }, { href: "/chapters", name: "Chapters" }, { href: "/balances", name: "Balances" }];
+const PAGES = [{ href: "/", name: "Home" }, { href: "/transactions", name: "Transactions" }, { href: "/events", name: "Events" }, { href: "/chapters", name: "Chapters" }, { href: "/balances", name: "Balances" },
+  { href: "/settle-up", name: "Settle up" }, { href: "/subscriptions", name: "Subscriptions" }, { href: "/year", name: "Year" }];
 
 /** One bar on every signed-in page, so it never changes under you (Linear/Stripe style: quiet text tabs,
  *  the current page in ink with a 2px underline). */
@@ -28,6 +29,10 @@ export function TopNav() {
         })}
       </nav>
       <span className="ml-auto flex items-center gap-1 text-sm text-muted">
+        <button type="button" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
+          className="mr-1 flex items-center gap-2 rounded-full px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--line)] hover:text-ink max-sm:hidden">
+          Search<kbd className="text-[11px] font-medium">⌘K</kbd>
+        </button>
         <HideAmounts />
         <SignOutButton />
       </span>

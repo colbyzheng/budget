@@ -6,6 +6,7 @@ import { todayLocal } from "@/lib/dates";
 import { getUserId } from "@/lib/session";
 import { AddPanel } from "./add-panel";
 import { Backdrop } from "./backdrop";
+import { CommandPalette } from "./command-palette";
 import { hideAmountsScript } from "./hide-amounts";
 import { TopNav } from "./top-nav";
 import "./globals.css";
@@ -19,11 +20,17 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Budget" }, // opens full screen from the iPhone home screen
 };
 
-/** The + panel, only when signed in (never on /sign-in). */
+/** The + panel and ⌘K search, only when signed in (never on /sign-in). */
 async function SignedInAddPanel() {
   const userId = await getUserId();
   if (!userId) return null;
-  return <AddPanel {...await getEntryOptions(userId)} today={todayLocal()} />;
+  const options = await getEntryOptions(userId);
+  return (
+    <>
+      <AddPanel {...options} today={todayLocal()} />
+      <CommandPalette accounts={options.accounts} categories={options.categories} />
+    </>
+  );
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
