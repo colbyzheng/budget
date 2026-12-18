@@ -175,9 +175,11 @@ dialog.sheet.instant, dialog.sheet.instant::backdrop { transition: none; }
 .filter-anchor { anchor-name: --filter; }
 .month-anchor { anchor-name: --month; }
 .menu-popover { margin: auto; }
+.more-anchor { anchor-name: --more; }
 @supports (position-area: bottom) {
   .menu-popover { position-anchor: --filter; margin: 6px 0 0; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-block; }
   .menu-popover.for-month { position-anchor: --month; }
+  .menu-popover.for-more { position-anchor: --more; }
 }
 
 /* The backdrop photo: clear at the edges, softened behind the middle where content sits, and a little more
