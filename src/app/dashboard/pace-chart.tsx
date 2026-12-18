@@ -36,11 +36,11 @@ export function PaceChart({ month, days, today, comparisons }: Props) {
         </p>
       </div>
       <div className="flex items-center gap-1">
-        {usable.length > 0 && (
+        {usable.length > 0 && comparisons.length > 1 && (
           // One pill slides to the chosen period (same motion as the Transactions tabs).
-          <div role="radiogroup" aria-label="Compare with" className="relative grid grid-cols-4 rounded-full bg-line/70 p-1 text-xs font-medium"
-            style={{ "--i": at } as React.CSSProperties}>
-            <span aria-hidden className="slide absolute inset-y-1 left-1 w-[calc(25%-2px)] translate-x-[calc(var(--i)*100%)] rounded-full bg-surface shadow-sm" />
+          <div role="radiogroup" aria-label="Compare with" className="relative grid rounded-full bg-line/70 p-1 text-xs font-medium"
+            style={{ "--i": at, "--n": comparisons.length, gridTemplateColumns: `repeat(${comparisons.length}, 1fr)` } as React.CSSProperties}>
+            <span aria-hidden className="slide absolute inset-y-1 left-1 w-[calc(100%/var(--n)-2px)] translate-x-[calc(var(--i)*100%)] rounded-full bg-surface shadow-sm" />
             {comparisons.map((c) => (
               <button key={c.id} type="button" role="radio" aria-checked={c.id === vs?.id} aria-label={`Compare with ${c.short}`}
                 disabled={c.days.length === 0} onClick={() => setVsId(c.id)}

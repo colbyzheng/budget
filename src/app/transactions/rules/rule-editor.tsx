@@ -20,7 +20,7 @@ export function RuleEditor({ rules, categories }: { rules: { id: string; match: 
   const [preview, setPreview] = useState<Preview>(null);
   useEffect(() => { // ask once typing pauses (250ms, like Transactions' search); a stale answer is dropped
     let live = true;
-    const t = setTimeout(async () => { const p = await previewRule(match); if (live) setPreview(p); }, 250);
+    const t = setTimeout(async () => { const p = match.length < 2 ? null : await previewRule(match); if (live) setPreview(p); }, 250); // under 2 characters: no lookup, preview is null
     return () => { live = false; clearTimeout(t); };
   }, [match]);
   const [seen, setSeen] = useState(state); // saved: clear the word (and so the preview) with the rest of the form
