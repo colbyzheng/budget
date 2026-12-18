@@ -7,6 +7,7 @@ const VARS: Record<string, string> = {
   fun: "--cat-fun",
   subscriptions: "--cat-subscriptions",
   gifts: "--cat-gifts",
+  housing: "--cat-housing", // rent, deposit, renter's insurance (Amazon internship, Dec 17)
 };
 
 export const categoryColor = (name: string) => `var(${VARS[name.toLowerCase()] ?? "--cat-other"})`;
