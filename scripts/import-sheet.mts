@@ -36,7 +36,7 @@ console.log(`${unspecified} row(s) on "Credit (unspecified)", to reassign to a c
 // Writes only when every row mapped and every total matched.
 if (flag !== "--write") process.exit(0);
 if (errors.length || mismatches.length) throw new Error("Not writing: fix the problems above first.");
-const sql = postgres(process.env.DATABASE_URL!, { prepare: false, onnotice: () => {} });
+const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max_pipeline: 1, onnotice: () => {} });
 try {
   const rowsOut = ok.map((x) => x.m);
   const result = await writeRows(sql, await findUserId(sql), rowsOut, importIds(rowsOut));
