@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { ownsAccount, upsertSnapshot } from "@/db/balances";
-import { parseCents } from "@/lib/money";
+import { MAX_CENTS, parseCents } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
 
 export type SnapState = { ok: boolean; message: string } | null;
@@ -15,7 +15,13 @@ export async function setBalance(_prev: SnapState, data: FormData): Promise<Snap
   if (!accountId || !(await ownsAccount(userId, accountId))) return { ok: false, message: "Choose an account." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "Pick a date." };
   if (cents == null) return { ok: false, message: "Enter the balance, like 1250.00 (for a card, what you owe)." };
-  await upsertSnapshot(userId, { accountId, date, balanceCents: cents });
+  if (cents > MAX_CENTS) return { ok: false, message: "Balances go up to $21,474,836.47." };
+  try {
+    await upsertSnapshot(userId, { accountId, date, balanceCents: cents });
+  } catch {
+    // e.g. the balance_not_negative check; the save fails cleanly instead of crashing the page.
+    return { ok: false, message: "Couldn't save that balance." };
+  }
   revalidatePath("/balances");
   return { ok: true, message: "Saved. Balances count from here." };
 }

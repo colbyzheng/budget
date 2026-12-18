@@ -1,5 +1,8 @@
 // Money helpers. Amounts are integer cents everywhere (CLAUDE.md hard rule).
 
+/** Largest amount an integer cents column holds (Postgres int4): $21,474,836.47. */
+export const MAX_CENTS = 2_147_483_647;
+
 /** "$12.50" -> 1250. null if it isn't digits with at most one dot and 2 decimals. */
 export function parseCents(input: string): number | null {
   const s = input.trim().replace(/^\$/, "").replace(/,/g, "");

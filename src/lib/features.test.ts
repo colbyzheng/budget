@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { newBankRows, parseBankCsv } from "./bank-import";
+import { guessType, newBankRows, parseBankCsv } from "./bank-import";
 import { categorize } from "./rules";
 import { findSubscriptions } from "./subscriptions";
 
@@ -8,6 +8,12 @@ it("imports only bank rows the app doesn't have: same amount within 3 days, one 
   expect(bank.map((b) => b.cents)).toEqual([290, 290, -500]);
   // One $2.90 ride is in the app (2 days off); the second ride and the refund are new.
   expect(newBankRows(bank, [{ id: "a", date: "2026-12-17", cents: -290 }]).map((b) => b.date)).toEqual(["2026-12-16", "2026-12-20"]);
+});
+
+it("money in is income unless it clearly pays Colby back", () => {
+  const row = (description: string, cents = -50000) => guessType({ date: "2026-12-01", description, cents });
+  expect([row("ACME CORP PAYROLL"), row("Zelle payment from Sam"), row("VENMO CASHOUT"), row("Trader Joe's", 1250)])
+    .toEqual(["income", "reimbursement", "reimbursement", "expense"]);
 });
 
 it("rules fill only empty categories; subscriptions need 3 monthly charges unless pinned", () => {

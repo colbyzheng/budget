@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "last_alert_month" text;

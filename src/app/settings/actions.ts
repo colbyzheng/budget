@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { deletePushSubscription, type PushKeys, savePushSubscription } from "@/db/push";
-import { getSettings, saveSettings } from "@/db/settings";
+import { addPinFailure, getSettings, saveSettings } from "@/db/settings";
 import { hashPin, PIN_LOCK_MS, PIN_TRIES, pinMatches, validPin } from "@/lib/pin";
 import { requireUserId } from "@/lib/session";
 import { parseLayout } from "@/lib/widgets";
@@ -35,9 +35,9 @@ export async function checkPin(pin: string): Promise<PinResult> {
     await saveSettings(userId, { pinFailures: 0, pinLockedUntil: null });
     return { ok: true };
   }
-  const failures = s.pinFailures + 1;
+  const failures = await addPinFailure(userId);
   const locked = failures >= PIN_TRIES;
-  await saveSettings(userId, { pinFailures: locked ? 0 : failures, pinLockedUntil: locked ? new Date(now + PIN_LOCK_MS) : null });
+  if (locked) await saveSettings(userId, { pinFailures: 0, pinLockedUntil: new Date(now + PIN_LOCK_MS) });
   return { ok: false, message: locked ? "Too many tries. Locked for 5 min." : `Wrong PIN. ${PIN_TRIES - failures} tries left.` };
 }
 
