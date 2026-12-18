@@ -175,6 +175,12 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
   return (await Promise.all(checks)).every(Boolean);
 }
 
+/** True if an expense is paid from a savings or investment account (not allowed). */
+export async function expenseOnSavings(userId: string, t: TxnInput): Promise<boolean> {
+  if (t.type !== "expense") return false;
+  return (await countOwned(moneyAccount, userId, [t.accountId], inArray(moneyAccount.kind, ["savings", "investment"]))) > 0;
+}
+
 export async function insertTransaction(userId: string, t: TxnInput) {
   await db.insert(transaction).values({ ...t, userId, source: "manual" });
   return true;

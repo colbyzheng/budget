@@ -5,7 +5,7 @@ import { MONTHLY_BUDGET_CENTS } from "@/lib/alerts";
 import { daysLeft, limitsFor } from "@/lib/budgets";
 import { todayLocal } from "@/lib/dates";
 import { monthRange } from "@/lib/filters";
-import { formatWhole } from "@/lib/money";
+import { formatCents, formatWhole } from "@/lib/money";
 import { requireUserId } from "@/lib/session";
 import { spendingBy, totalSpent } from "@/lib/spending";
 import { Hero } from "../hero";
@@ -36,7 +36,7 @@ async function Budgets() {
   return (
     <>
       <Hero label={left < 0 ? `Over ${formatWhole(MONTHLY_BUDGET_CENTS)}` : `Left of ${formatWhole(MONTHLY_BUDGET_CENTS)}`} cents={Math.abs(left)}
-        stats={[{ label: "Spent", value: formatWhole(spentAll) }, { label: "Days left", value: daysLeft(today) }, { label: "Over limit", value: over }]} />
+        stats={[{ label: "Spent", value: formatCents(spentAll) }, { label: "Days left", value: daysLeft(today) }, { label: "Over limit", value: over }]} />
       <MonthMeter spentCents={spentAll} />
       <BudgetList categories={list} />
     </>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { categoryColor, categoryInk } from "@/lib/category-color";
-import { formatCents, formatWhole } from "@/lib/money";
+import { formatCents } from "@/lib/money";
 import { budgetUse } from "@/lib/budgets";
 import { categoryHref } from "@/lib/filters";
 import type { Spending } from "@/lib/spending";
@@ -138,7 +138,7 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
                   <span className="amount flex items-baseline gap-2 tabular-nums">
                     {positive && c.reimbursedCents > 0 && <span className="text-xs text-back">+<Money cents={c.reimbursedCents} /></span>}
                     {positive ? <span className={limit != null && amount(c) > limit ? "text-[var(--danger)]" : ""}><Money cents={amount(c)} /></span> : <span className="text-back">+<Money cents={-c.spentCents} /></span>}
-                    {positive && limit != null && <span className="text-muted">/ {formatWhole(limit)}</span>}
+                    {positive && limit != null && <span className="text-muted">/ {formatCents(limit)}</span>}
                   </span>
                 </div>
                 {/* With a budget the bar fills against the limit; without, against the biggest category. */}

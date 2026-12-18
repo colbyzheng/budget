@@ -25,7 +25,6 @@ export function budgetUse(limitCents: number, spentCents: number) {
   return { leftCents: limitCents - spentCents, used: Math.max(0, spentCents) / limitCents };
 }
 
-
 /** Days left in today's month, today included: Dec 18 → 14. */
 export const daysLeft = (today: string) => daysIn(today.slice(0, 7)) - Number(today.slice(8, 10)) + 1;
 

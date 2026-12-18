@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, expenseOnSavings, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
 import { patchError, type BulkPatch } from "@/lib/bulk";
 import { monthNet, pushIfCrossed } from "@/lib/push";
 import { requireUserId } from "@/lib/session";
@@ -19,6 +19,7 @@ async function save(formData: FormData, write: (userId: string, t: TxnInput) => 
   if (!parsed.ok) return { ok: false, message: parsed.error };
   if (editingId && parsed.value.reimbursesId === editingId) return { ok: false, message: "A reimbursement can't pay back itself." };
   if (!(await ownsRefs(userId, parsed.value))) return { ok: false, message: "Unknown account, category, or parent." };
+  if (await expenseOnSavings(userId, parsed.value)) return { ok: false, message: "Expenses can't be paid from a savings or investment account. Use a transfer." };
   const start = await before;
   try {
     if (!(await write(userId, parsed.value))) return { ok: false, message: "Transaction not found." };
