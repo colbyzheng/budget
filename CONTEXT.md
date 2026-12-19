@@ -45,3 +45,4 @@ import. v2 = automatic bank sync.
 
 ## Commands
 See CLAUDE.md. Env vars: `.env.example` → `.env.local`.
+- Settle up auto-settles when paybacks cover `owed_cents`; a manual `settledAt` overrides it.

@@ -19,8 +19,8 @@ const payer = (description: string, owedBy: string | null) => {
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Who still owes you (Colby, Dec 18): owed − paid back, per person. A payback linked to the expense
- *  lowers it; at $0 it leaves. "Mark settled" takes one off by hand (forgiven, paid in cash).
- *  Below, the history (Colby, Dec 18): every linked payback, one card per expense, newest first. */
+ *  lowers it; once the owed share is covered it's settled (lib/settle) and leaves. "Mark settled" takes one
+ *  off by hand (forgiven, paid in cash). Below, the settled ones' paybacks, one card per expense, newest first. */
 async function SettleUp() {
   const userId = await requireUserId();
   const [owed, back] = await Promise.all([owedExpenses(userId), paidBack(userId)]);
@@ -34,7 +34,9 @@ async function SettleUp() {
   // Rows come newest first, so the cards are newest payback first too.
   const year = todayLocal().slice(0, 4);
   const backThisYear = back.filter((p) => p.date.startsWith(year)).reduce((t, p) => t + p.cents, 0);
-  const history = [...Map.groupBy(back, (p) => p.expenseId)].map(([id, list]) => ({
+  // Still-open expenses stay up top; one moves down here once its paybacks cover the owed share (#19).
+  const openIds = new Set(open.map((e) => e.id));
+  const history = [...Map.groupBy(back.filter((p) => !openIds.has(p.expenseId)), (p) => p.expenseId)].map(([id, list]) => ({
     id, expense: list[0].expense || "Expense", date: list[0].expenseDate, owed: list[0].owedCents ?? 0,
     cents: list.reduce((t, p) => t + p.cents, 0),
     people: [...Map.groupBy(list, (p) => payer(p.description, p.owedBy))].map(([name, ps]) => ({ name, cents: ps.reduce((t, p) => t + p.cents, 0) })),

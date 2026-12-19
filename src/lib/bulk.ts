@@ -12,11 +12,13 @@ export function patchError(patch: BulkPatch): string | null {
   return null;
 }
 
-/** The rows that would break a rule under this patch (empty = safe to apply). */
-export function bulkConflicts<R extends BulkRow>(rows: R[], patch: BulkPatch): R[] {
+/** The rows that would break a rule under this patch (empty = safe to apply).
+ *  `toSavings`: the patch's account is savings or investing, where expenses can't go. */
+export function bulkConflicts<R extends BulkRow>(rows: R[], patch: BulkPatch, toSavings = false): R[] {
   return rows.filter(
     (r) =>
       (patch.accountId && r.toAccountId === patch.accountId) || // transfer would go X → X
+      (toSavings && r.type === "expense") ||
       (patch.categoryId && r.type === "transfer"), // transfers have no category
   );
 }
