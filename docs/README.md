@@ -11,7 +11,7 @@ The page-by-page guide is in [guide.md](guide.md).
 | **Net spending** | Spending = expenses − paybacks (`totalSpent` in `src/lib/spending.ts`). If you pay $60 for dinner and a friend sends $20 back, you spent $40. A payback counts in the month it arrives. |
 | **Transfers aren't spending** | Paying a card bill or moving money into savings is a `transfer`. It moves money between your own accounts and never counts toward spending or budgets. |
 | **Integer cents** | Every amount is stored as whole cents (`$12.50` → `1250`). `parseCents` and `formatCents` in `src/lib/money.ts` convert at the edges, so totals never drift by a fraction of a cent. |
-| **One user, scoped everywhere** | Every table has a `user_id`. Every query filters by the signed-in user, and Postgres row-level security blocks every other path into the tables. |
+| **One user, scoped everywhere** | Every table has a `user_id`. Every query filters by the signed-in user, and Postgres row-level security is on for every app table. |
 
 ## Features
 
