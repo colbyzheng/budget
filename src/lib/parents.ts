@@ -1,3 +1,5 @@
+import { isSettled, owedLeft } from "./settle";
+
 // Which expenses a reimbursement can link to (Colby's rule, Dec 4):
 // filter = someone still owes on it; rank = remaining owed closest to this amount, then newest.
 export type OwedExpense = {
@@ -11,8 +13,8 @@ export type OwedExpense = {
 
 export function rankParents(expenses: OwedExpense[], amountCents: number) {
   return expenses
-    .map((e) => ({ ...e, remainingCents: e.owedCents - e.reimbursedCents }))
-    .filter((e) => e.remainingCents > 0)
+    .filter((e) => !isSettled(e))
+    .map((e) => ({ ...e, remainingCents: owedLeft(e) }))
     .sort(
       (a, b) =>
         Math.abs(a.remainingCents - amountCents) - Math.abs(b.remainingCents - amountCents) ||

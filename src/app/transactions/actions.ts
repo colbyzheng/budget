@@ -19,7 +19,7 @@ async function save(formData: FormData, write: (userId: string, t: TxnInput) => 
   if (!parsed.ok) return { ok: false, message: parsed.error };
   if (editingId && parsed.value.reimbursesId === editingId) return { ok: false, message: "A reimbursement can't pay back itself." };
   if (!(await ownsRefs(userId, parsed.value))) return { ok: false, message: "Unknown account, category, or parent." };
-  if (await expenseOnSavings(userId, parsed.value)) return { ok: false, message: "Expenses can't be paid from a savings or investment account. Use a transfer." };
+  if (await expenseOnSavings(userId, parsed.value, editingId)) return { ok: false, message: "Expenses can't be paid from a savings or investment account. Use a transfer." };
   const start = await before;
   try {
     if (!(await write(userId, parsed.value))) return { ok: false, message: "Transaction not found." };

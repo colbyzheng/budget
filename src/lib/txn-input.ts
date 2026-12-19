@@ -5,6 +5,9 @@ import { centsToInput, parseCents } from "./money";
 export const TXN_TYPES = ["expense", "income", "transfer", "reimbursement"] as const;
 export const INCOME_SOURCES = ["job", "financial_aid", "family", "other"] as const;
 export type TxnType = (typeof TXN_TYPES)[number];
+/** Expenses can't be paid from savings or investing (Colby, Dec 18). Income and reimbursements may go in. */
+export const SAVING_KINDS = ["savings", "investment"] as const;
+export const isSavingKind = (kind?: string) => SAVING_KINDS.some((k) => k === kind);
 
 export type TxnInput = {
   date: string;

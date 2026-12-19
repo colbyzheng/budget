@@ -7,7 +7,7 @@ import { category, moneyAccount, subcategory, transaction, txnGroup } from "./sc
 import type { OwedExpense } from "@/lib/parents";
 import type { PastEntry } from "@/lib/suggest";
 import type { SpendingSum } from "@/lib/spending";
-import type { TxnInput } from "@/lib/txn-input";
+import { SAVING_KINDS, type TxnInput } from "@/lib/txn-input";
 import { bulkConflicts, type BulkPatch } from "@/lib/bulk";
 import { monthRange, UNCATEGORIZED, type Filters } from "@/lib/filters";
 import { linkColumn, type GroupKind } from "./groups";
@@ -175,10 +175,18 @@ export async function ownsRefs(userId: string, t: TxnInput): Promise<boolean> {
   return (await Promise.all(checks)).every(Boolean);
 }
 
-/** True if an expense is paid from a savings or investment account (not allowed). */
-export async function expenseOnSavings(userId: string, t: TxnInput): Promise<boolean> {
+const onSavings = inArray(moneyAccount.kind, [...SAVING_KINDS]);
+
+/** True if an expense is paid from a savings or investment account (not allowed). Checked only for new rows
+ *  or a new account (or a row just turned into an expense), so an old row can still be edited (#19). */
+export async function expenseOnSavings(userId: string, t: TxnInput, editingId?: string): Promise<boolean> {
   if (t.type !== "expense") return false;
-  return (await countOwned(moneyAccount, userId, [t.accountId], inArray(moneyAccount.kind, ["savings", "investment"]))) > 0;
+  if (editingId) {
+    const [old] = await db.select({ type: transaction.type, accountId: transaction.accountId }).from(transaction)
+      .where(and(eq(transaction.userId, userId), eq(transaction.id, editingId)));
+    if (old?.type === "expense" && old.accountId === t.accountId) return false;
+  }
+  return (await countOwned(moneyAccount, userId, [t.accountId], onSavings)) > 0;
 }
 
 export async function insertTransaction(userId: string, t: TxnInput) {
@@ -221,7 +229,11 @@ export async function bulkUpdate(userId: string, ids: string[], patch: BulkPatch
       .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
     if (rows.length !== ids.length) return "Some selected transactions no longer exist.";
 
-    const bad = bulkConflicts(rows, patch);
+    // Same rule as expenseOnSavings: no expenses onto savings or investing.
+    const toSavings = !!patch.accountId && rows.some((r) => r.type === "expense") &&
+      (await tx.select({ id: moneyAccount.id }).from(moneyAccount)
+        .where(and(eq(moneyAccount.userId, userId), eq(moneyAccount.id, patch.accountId), onSavings))).length > 0;
+    const bad = bulkConflicts(rows, patch, toSavings);
     if (bad.length)
       return `${bad.length} row(s) can't take this change: ${bad.map((r) => `${r.date} ${r.description || r.type}`).join(", ")}. Deselect them and retry.`;
 

@@ -4,7 +4,7 @@ import { centsToInput, formatCents, parseCents, splitOwed } from "@/lib/money";
 import { parentChoices, type OwedExpense } from "@/lib/parents";
 import { suggestCategory, type PastEntry } from "@/lib/suggest";
 import { categoryColor } from "@/lib/category-color";
-import { INCOME_SOURCES, TXN_TYPES, type TxnType } from "@/lib/txn-input";
+import { INCOME_SOURCES, isSavingKind, TXN_TYPES, type TxnType } from "@/lib/txn-input";
 import { createTransaction, updateTransaction, type ActionState } from "./actions";
 import { DescriptionCombo, RecentMenu, type Recent } from "./recent";
 
@@ -12,8 +12,6 @@ type Opt = { id: string; name: string };
 type Group = Opt & { startDate: string; endDate: string | null };
 /** Events or chapters running on `date` (a chapter with no end is still going). */
 const eventsOn = (groups: Group[], date: string) => groups.filter((t) => t.startDate <= date && (!t.endDate || date <= t.endDate));
-/** Expenses can't be paid from savings or investing (Colby, Dec 18). Income and reimbursements may go in. */
-const SAVING_KINDS = new Set(["savings", "investment"]);
 type Props = {
   accounts: (Opt & { kind?: string })[];
   categories: Opt[];
@@ -225,7 +223,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
 
       <Field group wide label={type === "transfer" ? "From" : type === "expense" ? "Paid with" : "Into"} {...err("accountId")}>
         {/* The picked one stays, so editing an older row never hides its account. */}
-        <Chips {...chips("accountId")} options={type !== "expense" ? accounts : accounts.filter((a) => !SAVING_KINDS.has(a.kind ?? "") || a.id === v.accountId)} />
+        <Chips {...chips("accountId")} options={type !== "expense" ? accounts : accounts.filter((a) => !isSavingKind(a.kind) || a.id === v.accountId)} />
       </Field>
       {type === "transfer" && (
         <Field group wide label="To" {...err("toAccountId")}><Chips {...chips("toAccountId")} options={accounts.filter((a) => a.id !== v.accountId)} /></Field>

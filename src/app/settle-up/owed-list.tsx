@@ -42,7 +42,7 @@ export function OwedList({ people }: { people: { name: string; left: number; ite
                       <span className="w-12 shrink-0">{day(i.date)}</span>
                       {/* How much of what they owe has come back. */}
                       <span className="h-1 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-[var(--back)]" style={{ width: `${(i.back / i.owed) * 100}%` }} /></span>
-                      <span className="amount shrink-0 tabular-nums">{i.back ? `+${formatCents(i.back)} of ${formatCents(i.owed)}` : `of ${formatCents(i.owed)}`}</span>
+                      <span className="amount shrink-0 tabular-nums">{i.back ? `${formatCents(i.back)} of ${formatCents(i.owed)} back` : `of ${formatCents(i.owed)}`}</span>
                     </div>
                   </div>
                   <button type="button" onClick={() => mark(i)}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import type { DeletedTxn, TableRow } from "@/db/queries";
 import { categoryColor } from "@/lib/category-color";
 import { formatCents, signedAmount } from "@/lib/money";
-import { toFields } from "@/lib/txn-input";
+import { isSavingKind, toFields } from "@/lib/txn-input";
 import { bulkEditTransactions, deleteTransaction, undoDelete, updateTransaction, type ActionState } from "./actions";
 import { EntryForm } from "./entry-form";
 import { Modal } from "../modal";
@@ -203,7 +203,7 @@ export function TransactionTable({ rows, openId, ...formProps }: Props) {
   const floating = (
         <div className={dock}>
         {selected.size > 0 && (
-          <BulkBar count={selected.size} accounts={accounts} categories={categories} subcategories={subcategories}
+          <BulkBar count={selected.size} accounts={rows.some((r) => r.type === "expense" && selected.has(r.id)) ? accounts.filter((a) => !isSavingKind(a.kind)) : accounts} categories={categories} subcategories={subcategories}
             onApply={applyBulk} onCancel={() => setSelected(new Set())} />
         )}
         {undo && (
