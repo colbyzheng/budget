@@ -58,7 +58,7 @@ left    = MONTHLY_BUDGET_CENTS − net spent − subscriptions still due this mo
 per day = max(0, floor(left / daysLeft(today)))
 ```
 
-For example, on Dec 18 with $412.50 spent and a $9.99 subscription still due, left is $327.51. Over the 14 days left, that's $23.39 a day.
+For example, on Dec 18 with $300.00 spent and a $10.00 subscription still due, left is $440.00. Over the 14 days left, that's $31.42 a day.
 
 > [!NOTE]
 > The $500 warning (`MONTHLY_WARNING_CENTS`) is a separate, earlier line from the $750 budget. See [Home](home.md#the-500-warning).

@@ -64,12 +64,12 @@ flowchart LR
   SA --> S["requireUserId()"]
   RSC --> S
   S --> Q["Drizzle queries (WHERE user_id = me)"]
-  Q --> PG[("Postgres, RLS on every table")]
+  Q --> PG[("Postgres, RLS on every app table")]
   SA -.->|"after()"| WP["Web Push"]
 ```
 
 > [!NOTE]
-> RLS is on with no policies. Only the app's server connection can read the tables, so Supabase's public Data API can't reach them.
+> RLS is on with no policies. Only the app's server connection can read the tables, so Supabase's public Data API can't reach them. The 4 Better Auth tables don't have RLS enabled yet (pending).
 
 ## Pages
 

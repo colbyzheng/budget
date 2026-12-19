@@ -48,7 +48,7 @@ Events is in the top bar. Chapters is under **More**. Both pages work the same w
 
 ```mermaid
 flowchart LR
-  G["Group: kind, name, start, end"] --> L["Linked transactions (event_id / chapter_id)"]
+  G["Group: kind, name, start, end"] --> L["Linked transactions (trip_id)"]
   L --> B{"Dated before start?"}
   B -- Yes --> BF["Before group"]
   B -- No --> D["Day or week buckets"]

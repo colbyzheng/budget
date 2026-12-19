@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 > [!NOTE]
-> Transfers to savings or investments count in neither **Spent** nor **Earned**. Money you moved into savings is part of what **Kept** measures.
+> Transfers to savings or investments count in neither **Spent** nor **Earned**.
 
 ## Keyboard shortcuts
 
