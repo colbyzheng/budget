@@ -2,7 +2,7 @@ import type { GroupKind } from "@/db/groups";
 
 export const GROUP = {
   event: { one: "Event", many: "Events", base: "/events", example: "Tokyo" },
-  chapter: { one: "Chapter", many: "Chapters", base: "/chapters", example: "Amazon internship" },
+  chapter: { one: "Chapter", many: "Chapters", base: "/chapters", example: "Fall semester" },
 } satisfies Record<GroupKind, unknown>;
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });

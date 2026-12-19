@@ -17,7 +17,7 @@ export async function createGroup(_prev: GroupState, data: FormData): Promise<Gr
   const name = String(data.get("name") ?? "").trim().slice(0, 80);
   const startDate = String(data.get("startDate") ?? ""), endRaw = String(data.get("endDate") ?? "");
   const endDate = endRaw || null;
-  if (!name) return { ok: false, message: kind === "event" ? "Give the event a name, like Tokyo." : "Give it a name, like Amazon internship." };
+  if (!name) return { ok: false, message: kind === "event" ? "Give the event a name, like Tokyo." : "Give it a name, like Fall semester." };
   if (!isDate(startDate)) return { ok: false, message: "Pick a start date." };
   if (kind === "event" && !endDate) return { ok: false, message: "Pick when the event ends." };
   if (endDate && (!isDate(endDate) || endDate < startDate)) return { ok: false, message: "The end has to be on or after the start." };
