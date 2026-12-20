@@ -279,7 +279,8 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
         {more ? "Fewer options" : "Date, event, split…"}
       </button>
 
-      <div className="flex items-center gap-2 sm:col-span-2">
+      {/* Phone: the buttons stick to the bottom of the sheet, so Add stays above the keyboard while you type. */}
+      <div className="flex items-center gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mb-2 max-sm:bg-surface max-sm:py-2 sm:col-span-2">
         {onDelete && (
           <button type="button" onClick={onDelete}
             className="h-12 rounded-2xl px-4 font-medium text-[var(--danger)] hover:bg-[var(--danger)]/10">

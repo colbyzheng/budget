@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BalancesSkeleton, pageFrame } from "../skeletons";
 import { balanceData } from "@/db/balances";
 import { listTransactions } from "@/db/queries";
 import { accountBalance } from "@/lib/balance";
@@ -46,9 +47,9 @@ async function Balances() {
 
 export default function BalancesPage() {
   return (
-    <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
+    <main className={pageFrame}>
       <h1 className="mb-6 text-3xl font-bold tracking-tight">Balances</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-line/50" />}><Balances /></Suspense>
+      <Suspense fallback={<BalancesSkeleton />}><Balances /></Suspense>
     </main>
   );
 }
