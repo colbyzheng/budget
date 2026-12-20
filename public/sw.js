@@ -2,7 +2,7 @@
 // Pages stay network-first and are never cached: they hold financial data. Only the static /offline.html
 // screen is stored, so a failed navigation in the Home Screen app lands somewhere with a Retry button.
 
-const CACHE = "budget-offline-v1";
+const CACHE = "budget-offline-v1"; // bump the version whenever offline.html changes
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -20,7 +20,7 @@ self.addEventListener("activate", (event) => {
 // (API calls, server actions, assets) is left to the browser untouched.
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
+  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE).then((r) => r ?? Response.error())));
 });
 
 self.addEventListener("push", (event) => {

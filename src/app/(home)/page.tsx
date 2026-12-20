@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import { HomeSkeleton, pageFrame } from "../skeletons";
 import { Suspense } from "react";
 import { budgetRows } from "@/db/budgets";
 import { spendingSums } from "@/db/queries";
@@ -24,6 +23,7 @@ import { EventsWidget } from "../dashboard/events-widget";
 import { WidgetBoard } from "../dashboard/widget-board";
 import { MonthPicker } from "../month-picker";
 import { SpendBanner } from "../spend-banner";
+import { HomeSkeleton, pageFrame } from "../skeletons";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
