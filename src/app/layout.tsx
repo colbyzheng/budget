@@ -63,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Backdrop />
         <Suspense><TopNav /></Suspense>
         {children}
+        {/* TabBar must stay a direct child of body: --chrome-b relies on body:has(> .tab-bar). */}
         <Suspense><TabBar /></Suspense>
         {/* Session + DB reads stream in behind Suspense (Cache Components rule). */}
         <Suspense><SignedInAddPanel /></Suspense>

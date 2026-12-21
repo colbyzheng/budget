@@ -35,7 +35,7 @@ export function TabBar() {
           const here = t.href === current;
           const body = <><Icon d={t.icon} size={22} stroke={t.href === "more" ? 3 : here ? 2.2 : 1.8} /><span>{t.name}</span></>;
           return t.href === "more" ? (
-            <button key="more" type="button" aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? "page" : undefined} onClick={() => setMore(true)} className={tab(here)}>{body}</button>
+            <button key="more" type="button" aria-haspopup="dialog" aria-expanded={more} aria-current={here ? "page" : undefined} onClick={() => setMore(true)} className={tab(here)}>{body}</button>
           ) : (
             <Link key={t.href} href={t.href} aria-current={mainTab(path) === t.href ? "page" : undefined} onClick={() => setTapped({ href: t.href, from: path })} className={tab(here)}>{body}</Link>
           );
