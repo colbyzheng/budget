@@ -51,7 +51,7 @@ What each account holds, what you owe on cards, and net worth over time.
 
 - **Shows:** net worth with its change vs last month and a month-end line, **Have** vs **Owe**, and account tiles grouped into Cash, Credit cards, and Savings & investing (`BUCKETS`, `bucketOf`).
 - **Do:** pick a tile for its panel (latest 25 transactions); **Update balance** with the real number from your bank to fix drift.
-- **Rule:** a balance starts at the latest snapshot and adds every later transaction (`balancesOn`, `accountBalance` in `src/lib/balances.ts`). Card snapshots are entered as what you owe and counted as negative. A snapshot older than 30 days gets a nudge.
+- **Rule:** a balance starts at the latest snapshot and adds every later transaction (`balancesOn` in `src/lib/balances.ts`, `accountBalance` in `src/lib/balance.ts`). Card snapshots are entered as what you owe and counted as negative. A snapshot older than 30 days gets a nudge.
 
 ## Events and chapters
 
@@ -89,7 +89,7 @@ Charges that repeat monthly, what they cost, and what's safe to spend.
 
 - **Shows:** monthly cost, Safe to spend, Active / Next due / A year, and an Upcoming list (upcoming, due, late).
 - **Do:** **Remove** a wrong one or **Add** a missed one; each is saved as a pin (`pinSubscription`, `keep: true/false`).
-- **Rule:** `findSubscriptions` groups 13 months of expenses by `subKey(description)` and keeps runs of 3+ charges, 25–35 days apart, within $1. Next = last + 1 month; **due** up to `GRACE_DAYS` (3) past, then **late**. Late ones don't count toward Safe to spend.
+- **Rule:** `findSubscriptions` groups the last year of expenses by `subKey(description)` and keeps runs of 3+ charges, 25–35 days apart, within $1. Next = last + 1 month; **due** up to `GRACE_DAYS` (3) past, then **late**. Late ones don't count toward Safe to spend.
 
 ## Settle up
 
