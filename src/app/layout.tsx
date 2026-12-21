@@ -9,6 +9,7 @@ import { Backdrop } from "./backdrop";
 import { CommandPalette } from "./command-palette";
 import { hideAmountsScript } from "./hide-amounts";
 import { RegisterServiceWorker } from "./sw-register";
+import { TabBar } from "./tab-bar";
 import { TopNav } from "./top-nav";
 import "./globals.css";
 
@@ -62,6 +63,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Backdrop />
         <Suspense><TopNav /></Suspense>
         {children}
+        {/* TabBar must stay a direct child of body: --chrome-b relies on body:has(> .tab-bar). */}
+        <Suspense><TabBar /></Suspense>
         {/* Session + DB reads stream in behind Suspense (Cache Components rule). */}
         <Suspense><SignedInAddPanel /></Suspense>
       </body>

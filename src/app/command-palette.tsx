@@ -62,7 +62,7 @@ export function CommandPalette({ accounts, categories }: { accounts: Opt[]; cate
   return (
     <>
       <button type="button" onClick={() => { setShown(true); setOpen(true); }} aria-label="Search (⌘K)" aria-keyshortcuts="Meta+K"
-        className="search-fab fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-24 z-10 flex size-14 items-center justify-center rounded-full text-ink sm:hidden">
+        className="search-fab fixed bottom-[calc(1rem+var(--chrome-b))] right-24 z-10 flex size-14 items-center justify-center rounded-full text-ink sm:hidden">
         <Icon d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" size={20} />
       </button>
       {shown && (
