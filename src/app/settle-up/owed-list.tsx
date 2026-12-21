@@ -56,7 +56,7 @@ export function OwedList({ people }: { people: { name: string; left: number; ite
         );
       })}
       {undo && (
-        <div className="dock fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex justify-center sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+        <div className="dock fixed inset-x-4 bottom-[calc(1rem+var(--chrome-b))] z-10 flex justify-center sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
           <div role="status" className={`${floatingBar} gap-3 bg-ink text-canvas`}>
             Settled &ldquo;{undo.description || "Expense"}&rdquo;
             <button type="button" onClick={() => { const u = undo; setUndo(null); start(async () => { await settle(u.id, false); }); }}

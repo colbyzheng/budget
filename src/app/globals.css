@@ -199,8 +199,6 @@ body:has(dialog.sheet.closing) > main { scale: 1; border-radius: 0; }
 @media (width < 40rem) {
   .menu-popover.for-recent, .menu-popover.as-sheet { position-area: none; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 70dvh;
     border-radius: 20px 20px 0 0; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
-  /* More sits at the right edge of the phone tab row, so its menu opens leftward. */
-  .menu-popover.for-more { position-area: bottom span-left; }
 }
 
 /* The backdrop photo: clear at the edges, softened behind the middle where content sits, and a little more
@@ -291,9 +289,13 @@ body:has(dialog.sheet.closing) > main { scale: 1; border-radius: 0; }
 .nw-up { background: color-mix(in srgb, var(--back) 12%, transparent); }
 .nw-down { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .nw-panel { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
-/* Phone: the floating + and 🔍 (56px, 24px up) sit over the page's last rows; leave room so the end scrolls clear of them. */
+/* Phone: the floating + and 🔍 (56px, 16px up) sit over the page's last rows; leave room so the end scrolls clear of them.
+   --chrome-b is what's fixed along the bottom edge (the tab bar on phones, else just the home indicator);
+   floating buttons and docks sit 1rem above it. */
+:root { --chrome-b: env(safe-area-inset-bottom); }
 @media (width < 40rem) {
-  body > main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  body:has(> .tab-bar) { --chrome-b: calc(49px + env(safe-area-inset-bottom)); }
+  body > main { padding-bottom: calc(6.5rem + var(--chrome-b)); }
 }
 
 /* iPhone Home Screen app (iPhone review, Dec 20). */
@@ -325,3 +327,17 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   dialog.sheet { margin-bottom: var(--kb, 0px); }
   .sheet-scroll { max-height: min(85dvh, calc(var(--vvh, 100dvh) - 1rem)); }
 }
+
+/* Phone tab bar (tab-bar.tsx): iOS-style, 49pt + the home indicator, a frosted bar the page scrolls under. */
+.tab-bar {
+  height: calc(49px + env(safe-area-inset-bottom));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 -0.5px 0 var(--line);
+}
+@media (prefers-color-scheme: dark) { .tab-bar { background: color-mix(in srgb, var(--surface) 70%, transparent); } }
+/* The active pill slides between tabs (one element, moved by --tab), on the sheet curve; reduced motion jumps. */
+.tab-pill { translate: calc(var(--tab) * 100%) 0; transition: translate 420ms var(--ease-sheet), opacity 200ms ease-out; }
+.tab-bar a, .tab-bar button { transition: color 200ms ease-out; }
