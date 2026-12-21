@@ -62,7 +62,7 @@ export function CommandPalette({ accounts, categories }: { accounts: Opt[]; cate
   return (
     <>
       <button type="button" onClick={() => { setShown(true); setOpen(true); }} aria-label="Search (⌘K)" aria-keyshortcuts="Meta+K"
-        className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-24 z-10 flex size-14 items-center justify-center rounded-full bg-surface text-ink shadow-[0_6px_16px_rgb(0_0_0/0.14)] sm:hidden">
+        className="search-fab fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-24 z-10 flex size-14 items-center justify-center rounded-full text-ink sm:hidden">
         <Icon d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.5-3.5" size={20} />
       </button>
       {shown && (
@@ -83,7 +83,7 @@ export function CommandPalette({ accounts, categories }: { accounts: Opt[]; cate
               }}
               className="h-10 w-full bg-transparent text-lg outline-none placeholder:text-muted" />
           </div>
-          <ul ref={list} id="palette-list" role="listbox" className="-mx-2 mt-2 max-h-[55vh] overflow-y-auto">
+          <ul ref={list} id="palette-list" role="listbox" className="-mx-2 mt-2 max-h-[min(55vh,calc(var(--vvh,100dvh)-9rem))] overflow-y-auto">
             {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">No matches</li>}
             {items.map((it, i) => (
               <li key={it.key} id={`pal-${i}`} role="option" aria-selected={i === at}>

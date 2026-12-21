@@ -25,7 +25,7 @@ export function TopNav() {
   if (path.startsWith("/sign-in")) return null;
   const inMore = MORE.find((m) => isHere(path, m.href));
   return (
-    <header className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-3 whitespace-nowrap px-4 pt-4 sm:flex-nowrap sm:gap-6 sm:px-6 lg:px-10">
+    <header className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-3 whitespace-nowrap px-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:flex-nowrap sm:gap-6 sm:px-6 lg:px-10">
       <span className="text-lg font-bold tracking-tight">Budget</span>
       {/* Phone: -mx-1 lines the tab text up with the wordmark and the icons above. */}
       <nav className="flex min-w-0 items-stretch self-stretch max-sm:order-last max-sm:-mx-1 max-sm:w-[calc(100%+0.5rem)] max-sm:justify-between sm:gap-1">

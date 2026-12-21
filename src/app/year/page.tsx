@@ -58,10 +58,11 @@ async function Year({ searchParams }: PageProps<"/year">) {
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
       <section className={`${card} flex flex-col lg:col-span-2`}>
         <h2 className={cardTitle}>Month by month</h2>
-        {/* Fills the card's height beside "Where it went" on desktop. */}
-        <div className="mt-4 grid h-44 grid-cols-12 items-end gap-1.5 sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
+        {/* Fills the card's height beside "Where it went" on desktop. Phone: no gap between columns, so each tap
+            target is the whole column (bar, label and the space between bars), not just the 21px bar. */}
+        <div className="mt-4 grid h-44 grid-cols-12 items-end sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
           {months.map(({ m, cents: c, parts, stacked }) => (
-            <Link key={m} href={`/?month=${m}`} className="group flex h-full flex-col justify-end gap-2 text-center" aria-label={`${monthName(m)}: ${formatCents(c)}`}>
+            <Link key={m} href={`/?month=${m}`} className="group flex h-full flex-col justify-end gap-2 px-[3px] text-center sm:px-0" aria-label={`${monthName(m)}: ${formatCents(c)}`}>
               {m === top.m && c > 0 && <span className="amount text-xs font-semibold tabular-nums max-sm:hidden">{formatWhole(c)}</span>}
               {/* The biggest month in full colour; the rest softer until hovered. */}
               <span className={`slide flex w-full flex-col-reverse overflow-hidden rounded-md ${m === top.m ? "" : "opacity-55 group-hover:opacity-100"}`}

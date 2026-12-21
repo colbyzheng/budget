@@ -58,7 +58,7 @@ function BudgetRow({ row }: { row: Row }) {
           </span>
           <span aria-hidden className="mx-1.5 text-muted">/</span>
           {/* Reads as plain text until pointed at or focused: the limit is edited where it's shown. */}
-          <label className="group/limit flex h-7 cursor-text items-center rounded-md px-1 text-muted transition-colors hover:bg-line/50 focus-within:bg-line/60 focus-within:text-ink pointer-coarse:h-11">
+          <label className="group/limit flex h-7 cursor-text items-center rounded-md px-1 text-muted transition-colors hover:bg-line/50 focus-within:bg-line/60 focus-within:text-ink pointer-coarse:h-11 pointer-coarse:min-w-16 pointer-coarse:justify-end">
             <span className="group-has-[input:placeholder-shown]/limit:hidden">$</span>
             <input defaultValue={asInput(row.limitCents)} inputMode="decimal" placeholder="—" aria-label={`${row.name} limit`}
               disabled={pending} aria-invalid={!!error}
@@ -67,7 +67,7 @@ function BudgetRow({ row }: { row: Row }) {
                 if (e.key === "Enter") e.currentTarget.blur();
                 if (e.key === "Escape") { e.currentTarget.value = asInput(row.limitCents); setError(null); e.currentTarget.blur(); }
               }}
-              className="min-w-[2ch] bg-transparent text-right tabular-nums outline-none [field-sizing:content] placeholder:text-muted" />
+              className="min-w-[2ch] bg-transparent pointer-coarse:h-full text-right tabular-nums outline-none [field-sizing:content] placeholder:text-muted" />
           </label>
         </span>
       </div>

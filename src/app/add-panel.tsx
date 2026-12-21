@@ -37,7 +37,7 @@ export function AddPanel(props: React.ComponentProps<typeof EntryForm>) {
     <>
       {/* press-inner: the circle shrinks on press but the hit area doesn't, so a press near the edge still counts. */}
       <button type="button" aria-label="Add transaction (n)" onClick={() => { setInstant(false); setOpen(true); }}
-        className="fab press-inner fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-6 z-10 size-14">
+        className="fab press-inner fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-6 z-10 size-14">
         <span className="flex size-full items-center justify-center rounded-full bg-ink text-canvas shadow-[0_6px_16px_rgb(0_0_0/0.18)]">
           <Icon d="M10 4v12M4 10h12" size={22} />
         </span>

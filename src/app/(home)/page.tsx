@@ -10,19 +10,20 @@ import { monthRange } from "@/lib/filters";
 import { requireUserId } from "@/lib/session";
 import { addMonths, averageDays, cumulativeByDay, dailySpent, daysIn, inMonth, spendingBy, totalSpent, weekdayAverages } from "@/lib/spending";
 import { DEFAULT_LAYOUT, parseLayout } from "@/lib/widgets";
-import { AccountChips } from "./dashboard/account-chips";
-import { Calendar } from "./dashboard/calendar";
-import { Donut } from "./dashboard/donut";
-import { MonthBars } from "./dashboard/month-bars";
-import { MonthOverview } from "./dashboard/month-overview";
-import { PaceChart, type Comparison } from "./dashboard/pace-chart";
-import { BANNER_COOKIE, listed, monthName } from "./dashboard/ui";
-import { Switcher } from "./dashboard/switcher";
-import { Weekday } from "./dashboard/weekday";
-import { EventsWidget } from "./dashboard/events-widget";
-import { WidgetBoard } from "./dashboard/widget-board";
-import { MonthPicker } from "./month-picker";
-import { SpendBanner } from "./spend-banner";
+import { AccountChips } from "../dashboard/account-chips";
+import { Calendar } from "../dashboard/calendar";
+import { Donut } from "../dashboard/donut";
+import { MonthBars } from "../dashboard/month-bars";
+import { MonthOverview } from "../dashboard/month-overview";
+import { PaceChart, type Comparison } from "../dashboard/pace-chart";
+import { BANNER_COOKIE, listed, monthName } from "../dashboard/ui";
+import { Switcher } from "../dashboard/switcher";
+import { Weekday } from "../dashboard/weekday";
+import { EventsWidget } from "../dashboard/events-widget";
+import { WidgetBoard } from "../dashboard/widget-board";
+import { MonthPicker } from "../month-picker";
+import { SpendBanner } from "../spend-banner";
+import { HomeSkeleton, pageFrame } from "../skeletons";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -113,8 +114,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <Suspense fallback={<div className="h-[32rem] animate-pulse rounded-2xl bg-line/50" />}>
+    <main className={pageFrame}>
+      <Suspense fallback={<HomeSkeleton />}>
         <Dashboard searchParams={searchParams} />
       </Suspense>
     </main>
