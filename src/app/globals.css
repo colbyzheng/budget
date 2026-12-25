@@ -341,3 +341,59 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 /* The active pill slides between tabs (one element, moved by --tab), on the sheet curve; reduced motion jumps. */
 .tab-pill { translate: calc(var(--tab) * 100%) 0; transition: translate 420ms var(--ease-sheet), opacity 200ms ease-out; }
 .tab-bar a, .tab-bar button { transition: color 200ms ease-out; }
+
+/* Phone app shell (Dec 24): the app fills the screen like a native one. The top bar and tab bar stay put and only
+   the page between them scrolls, so the whole app never rubber-bands and each page keeps its own place
+   (phone-shell.tsx). Only when the tab bar is there, so /sign-in stays a plain page. */
+@media (width < 40rem) {
+  html:has(body > .tab-bar), body:has(> .tab-bar) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body:has(> .tab-bar) { height: 100dvh; min-height: 0; }
+  body:has(> .tab-bar) > header { flex: none; padding-top: calc(0.5rem + env(safe-area-inset-top)); padding-bottom: 0.25rem; }
+  body:has(> .tab-bar) > main {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch;
+    padding-top: 1rem; scrollbar-width: none;
+    /* Rows melt away under the top bar instead of being cut on a hard line (the bar itself is see-through). */
+    mask-image: linear-gradient(to bottom, transparent, #000 14px);
+  }
+  /* The bars and floating buttons sit out of a page change: only the page moves. */
+  body > header { view-transition-name: top-bar; }
+  .tab-bar { view-transition-name: tab-bar; }
+  .fab { view-transition-name: add-button; }
+  .search-fab { view-transition-name: search-button; }
+}
+/* Page changes on a phone (PhoneShell tags them; desktop never starts one). Tabs cross-fade; drilling in slides the
+   new page over from the right while the old one drifts back and fades, and Back runs it the other way (iOS push). */
+::view-transition { pointer-events: none; }
+::view-transition-group(top-bar), ::view-transition-group(tab-bar), ::view-transition-group(add-button), ::view-transition-group(search-button) { animation: none; z-index: 10; }
+::view-transition-old(top-bar), ::view-transition-old(tab-bar), ::view-transition-old(add-button), ::view-transition-old(search-button) { display: none; }
+::view-transition-new(top-bar), ::view-transition-new(tab-bar), ::view-transition-new(add-button), ::view-transition-new(search-button) { animation: none; }
+::view-transition-group(.tab-fade), ::view-transition-group(.nav-forward), ::view-transition-group(.nav-back) { animation: none; }
+::view-transition-image-pair(.tab-fade), ::view-transition-image-pair(.nav-forward), ::view-transition-image-pair(.nav-back) { isolation: auto; }
+::view-transition-old(.tab-fade), ::view-transition-new(.tab-fade),
+::view-transition-old(.nav-forward), ::view-transition-new(.nav-forward),
+::view-transition-old(.nav-back), ::view-transition-new(.nav-back) { mix-blend-mode: normal; height: 100%; object-fit: none; object-position: top; }
+::view-transition-old(.tab-fade) { animation: 120ms ease-in both page-fade reverse; }
+::view-transition-new(.tab-fade) { animation: 200ms ease-out 60ms both page-fade; }
+::view-transition-old(.nav-forward) { animation: 380ms var(--ease-sheet) both page-drift reverse, 200ms ease-in both page-fade reverse; }
+::view-transition-new(.nav-forward) { animation: 380ms var(--ease-sheet) both page-slide; }
+::view-transition-old(.nav-back) { animation: 380ms var(--ease-sheet) both page-slide reverse; z-index: 1; }
+::view-transition-new(.nav-back) { animation: 380ms var(--ease-sheet) both page-drift, 240ms ease-out both page-fade; }
+@keyframes page-fade { from { opacity: 0; } }
+@keyframes page-slide { from { translate: 100% 0; } }
+@keyframes page-drift { from { translate: -28% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  /* No travel: a short fade only. */
+  ::view-transition-old(.tab-fade), ::view-transition-old(.nav-forward), ::view-transition-old(.nav-back) { animation: 120ms linear both page-fade reverse; }
+  ::view-transition-new(.tab-fade), ::view-transition-new(.nav-forward), ::view-transition-new(.nav-back) { animation: 120ms linear both page-fade; }
+}
+/* Swipe rows (swipe.tsx), phone only: cards side by side, one per swipe, the next one peeking in on the right.
+   The row bleeds to the screen edges so a card slides off the screen, not off an invisible line. */
+@media (width < 40rem) {
+  .swipe {
+    display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin-inline: -1rem; padding-inline: 1rem; scroll-padding-inline: 1rem;
+  }
+  .swipe-item { flex: 0 0 calc(100% - 1.75rem); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+  /* A page's content fades in when it arrives after its skeleton, instead of popping in mid-slide. */
+  body:has(> .tab-bar) > main > * { animation: page-fade 220ms ease-out backwards; }
+}

@@ -22,7 +22,7 @@ export function Donut({ categories, rows }: { categories: Spending[]; rows: numb
     <section className={card}>
       <h2 className={cardTitle}>Share by category</h2>
       <div className="mt-4 flex flex-wrap items-center gap-5">
-        <div className="relative size-36 shrink-0">
+        <div className="relative size-32 shrink-0 sm:size-36">
           <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img"
             aria-label={shown.map((c) => `${c.name} ${Math.round((c.spentCents / total) * 100)}%`).join(", ")}>
             <circle cx="50" cy="50" r={R} fill="none" stroke="var(--line)" strokeWidth="12" />

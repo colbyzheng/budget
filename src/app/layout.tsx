@@ -7,6 +7,7 @@ import { getUserId } from "@/lib/session";
 import { AddPanel } from "./add-panel";
 import { Backdrop } from "./backdrop";
 import { CommandPalette } from "./command-palette";
+import { PhoneShell } from "./phone-shell";
 import { hideAmountsScript } from "./hide-amounts";
 import { RegisterServiceWorker } from "./sw-register";
 import { TabBar } from "./tab-bar";
@@ -62,7 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <RegisterServiceWorker />
         <Backdrop />
         <Suspense><TopNav /></Suspense>
-        {children}
+        <PhoneShell>{children}</PhoneShell>
         {/* TabBar must stay a direct child of body: --chrome-b relies on body:has(> .tab-bar). */}
         <Suspense><TabBar /></Suspense>
         {/* Session + DB reads stream in behind Suspense (Cache Components rule). */}

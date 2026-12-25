@@ -19,7 +19,7 @@ export function NetWorth({ months, series, assets, owed }: { months: string[]; s
 
   return (
     <section className={card}>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className="nw-panel flex flex-col justify-between gap-6 rounded-xl p-4">
           <div>
             <p className="text-sm font-medium text-muted">Net worth{at != null && ` · end of ${monthName(months[i])}`}</p>
@@ -46,7 +46,7 @@ export function NetWorth({ months, series, assets, owed }: { months: string[]; s
             </div>
           </div>
         </div>
-        <AreaChart series={series} labels={months.map((m) => monthName(m, true))} onScrub={setAt} className="h-48" />
+        <AreaChart series={series} labels={months.map((m) => monthName(m, true))} onScrub={setAt} className="h-32 sm:h-48" />
       </div>
     </section>
   );

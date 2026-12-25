@@ -75,7 +75,7 @@ export function BalancesSkeleton() {
         {[3, 2].map((n, i) => (
           <div key={i}>
             <div className={`${b} mb-3 h-6 w-28`} />
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: n }, (_, j) => <div key={j} className={`${card} h-28`}><div className={`${b} h-4 w-32`} /><div className={`${b} mt-4 h-6 w-24`} /></div>)}</div>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">{Array.from({ length: n }, (_, j) => <div key={j} className={`${card} h-24 sm:h-28`}><div className={`${b} h-4 w-32`} /><div className={`${b} mt-4 h-6 w-24`} /></div>)}</div>
           </div>
         ))}
       </div>

@@ -5,6 +5,7 @@ import { categoryColor } from "@/lib/category-color";
 import { centsToInput, formatCents } from "@/lib/money";
 import { card, cardTitle } from "../dashboard/ui";
 import { BudgetBar } from "../dashboard/budget-bar";
+import { Swipe } from "../swipe";
 import { setBudget } from "./actions";
 
 type Row = { id: string; name: string; spentCents: number; limitCents: number | null };
@@ -18,18 +19,20 @@ export function BudgetList({ categories }: { categories: Row[] }) {
   const limited = categories.filter((c) => c.limitCents != null);
   const open = categories.filter((c) => c.limitCents == null);
   return (
-    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
-      <section className={`${card} ${open.length ? "lg:col-span-2" : "lg:col-span-3"}`}>
+    <Swipe count={open.length ? 2 : 1} label="Categories" className="max-sm:mt-6">
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 max-sm:contents lg:grid-cols-3">
+      <section className={`${card} swipe-item ${open.length ? "lg:col-span-2" : "lg:col-span-3"}`}>
         <h2 className={cardTitle}>Limits</h2>
-        <ol className="mt-4 grid gap-x-12 gap-y-4 sm:grid-cols-2">{limited.map((c) => <BudgetRow key={`${c.id}-${c.limitCents}`} row={c} />)}</ol>
+        <ol className="mt-4 grid gap-x-12 gap-y-1 sm:grid-cols-2 sm:gap-y-4">{limited.map((c) => <BudgetRow key={`${c.id}-${c.limitCents}`} row={c} />)}</ol>
       </section>
       {open.length > 0 && (
-        <section className={card}>
+        <section className={`${card} swipe-item`}>
           <h2 className={cardTitle}>No limit</h2>
-          <ol className="mt-4 space-y-4">{open.map((c) => <BudgetRow key={`${c.id}-none`} row={c} />)}</ol>
+          <ol className="mt-4 space-y-1 sm:space-y-4">{open.map((c) => <BudgetRow key={`${c.id}-none`} row={c} />)}</ol>
         </section>
       )}
     </div>
+    </Swipe>
   );
 }
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "../back-link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { listTransactions, spendingSums } from "@/db/queries";
@@ -94,7 +94,7 @@ export function GroupPage({ kind, id }: { kind: GroupKind; id: Promise<string> }
   const g = GROUP[kind];
   return (
     <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <Link href={g.base} className="pressable -ml-2 inline-flex rounded-full px-2 py-1 text-sm text-muted hover:text-ink">‹ {g.many}</Link>
+      <BackLink href={g.base}>{g.many}</BackLink>
       <Suspense fallback={<div className="mt-6 h-64 animate-pulse rounded-2xl bg-line/50" />}><Body kind={kind} id={id} /></Suspense>
     </main>
   );

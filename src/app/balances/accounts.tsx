@@ -41,8 +41,8 @@ export function Accounts({ accounts, months, today }: { accounts: AccountView[];
   const groups = (Object.keys(BUCKETS) as Bucket[]).map((b) => ({ b, list: accounts.filter((a) => a.bucket === b) })).filter((g) => g.list.length);
 
   return (
-    <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
-      <div className="space-y-8">
+    <div className="mt-6 grid gap-8 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="space-y-6 sm:space-y-8">
         {groups.map(({ b, list }) => {
           const total = list.reduce((s, a) => s + shownCents(a), 0);
           return (
@@ -51,7 +51,8 @@ export function Accounts({ accounts, months, today }: { accounts: AccountView[];
                 <h2 id={`g-${b}`} className="text-lg font-semibold">{BUCKETS[b]}</h2>
                 <span className="amount font-semibold tabular-nums">{formatCents(total)}{b === "credit" && <span className="font-normal text-muted"> owed</span>}</span>
               </div>
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {/* Phone: two compact tiles a row, so every account shows in about a screen. */}
+              <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
                 {list.map((a) => (
                   <li key={a.id}>
                     <Tile a={a} on={a.id === openId} onPick={() => choose(a.id)} today={today} />
@@ -87,18 +88,18 @@ function Tile({ a, on, onPick, today }: { a: AccountView; on: boolean; onPick: (
   const [dollars, cents] = splitCents(Math.abs(shownCents(a)));
   return (
     <button type="button" onClick={onPick} aria-pressed={on}
-      className={`pressable relative block w-full overflow-hidden rounded-2xl border bg-surface p-4 text-left transition-[border-color,box-shadow] duration-200 ${
+      className={`pressable relative block w-full overflow-hidden rounded-2xl border bg-surface p-3 text-left sm:p-4 transition-[border-color,box-shadow] duration-200 ${
         on ? "border-ink shadow-[0_0_0_1px_var(--ink)]" : "border-line hover:border-muted/50"}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate font-medium">{a.name}</span>
-        <span className="shrink-0 text-xs text-muted">{KIND[a.kind]}</span>
+        <span className="truncate font-medium max-sm:pr-14 max-sm:text-sm">{a.name}</span>
+        <span className="shrink-0 text-xs text-muted max-sm:hidden">{KIND[a.kind]}</span>
       </div>
-      <p className="amount mt-4 text-2xl font-bold tracking-tight tabular-nums">
+      <p className="amount mt-2 text-xl font-bold sm:mt-4 sm:text-2xl tracking-tight tabular-nums">
         {shownCents(a) < 0 ? "−" : ""}{dollars}<span className="text-[0.6em] font-semibold text-muted">{cents}</span>
       </p>
       <p className="text-xs text-muted">{owes(a) ? "owed" : fresh(a.asOf, today) ? `Updated ${day(a.asOf!)}` : " "}</p>
       {s.length > 1 && (
-        <svg aria-hidden viewBox="0 0 100 36" preserveAspectRatio="none" className="pointer-events-none absolute bottom-3 right-4 h-9 w-24 opacity-60">
+        <svg aria-hidden viewBox="0 0 100 36" preserveAspectRatio="none" className="pointer-events-none absolute right-3 top-3 h-5 w-12 opacity-60 sm:bottom-3 sm:right-4 sm:top-auto sm:h-9 sm:w-24">
           <polyline points={pts} fill="none" stroke="var(--muted)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         </svg>
       )}

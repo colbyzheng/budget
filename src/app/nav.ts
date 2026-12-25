@@ -9,6 +9,8 @@ export const MAIN = [
 export const MORE = [{ href: "/budgets", name: "Budgets" }, { href: "/chapters", name: "Chapters" }, { href: "/settle-up", name: "Settle up" },
   { href: "/subscriptions", name: "Subscriptions" }, { href: "/year", name: "Year in review" }, { href: "/transactions/import", name: "Import" },
   { href: "/transactions/rules", name: "Rules" }, { href: "/settings", name: "Settings" }];
+// How a link moves on a phone (PhoneShell): deeper slides in, back slides out, a tab or sibling page cross-fades.
+export const FORWARD = ["nav-forward"], BACK = ["nav-back"], TAB = ["tab"];
 export const isHere = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 /** The main tab for this path. Import and Rules live under /transactions but belong to More, so they map to More. */
 export const mainTab = (path: string) => (MORE.some((m) => isHere(path, m.href)) ? "more" : MAIN.find((p) => isHere(path, p.href))?.href);
