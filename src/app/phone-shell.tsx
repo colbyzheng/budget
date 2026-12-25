@@ -33,11 +33,11 @@ function Place() {
     const top = Date.now() - comeBack < 4000 ? left.get(path) ?? 0 : 0;
     comeBack = 0;
     left.set(path, top);
+    const put = () => { const m = page(); if (m) m.scrollTop = top; };
+    put(); // even for 0: a page kept alive in the DOM keeps its old scroll
     if (!top) return;
     // The page may arrive in two steps (skeleton, then content), so keep putting it back until it's tall enough,
     // a second and a half has passed, or a finger lands.
-    const put = () => { const m = page(); if (m) m.scrollTop = top; };
-    put();
     const seen = new MutationObserver(put);
     seen.observe(document.body, { childList: true, subtree: true });
     const stop = () => seen.disconnect();

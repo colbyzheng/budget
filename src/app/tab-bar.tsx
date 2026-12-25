@@ -40,7 +40,7 @@ export function TabBar() {
           ) : (
             <Link key={t.href} href={t.href} aria-current={mainTab(path) === t.href ? "page" : undefined} className={tab(here)}
               // From a page inside this tab (an event), its tab is the way back; any other tab is a cross-fade.
-              transitionTypes={mainTab(path) === t.href ? BACK : TAB}
+              transitionTypes={path !== t.href && mainTab(path) === t.href ? BACK : TAB}
               onClick={(e) => {
                 // Tapping the tab you're on scrolls it to the top, like every iOS tab bar.
                 if (path === t.href) { if (!location.search) e.preventDefault(); return toTop(); }

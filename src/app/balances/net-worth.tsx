@@ -18,7 +18,8 @@ export function NetWorth({ months, series, assets, owed }: { months: string[]; s
   const up = prev != null && series[i] >= prev;
 
   return (
-    <section className={card}>
+    // max-sm:pb-11: the chart's month labels hang 24px below its fixed height
+    <section className={`${card} max-sm:pb-11`}>
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className="nw-panel flex flex-col justify-between gap-6 rounded-xl p-4">
           <div>
