@@ -198,6 +198,13 @@ export async function insertTransaction(userId: string, t: TxnInput) {
 
 /** Overwrite one of this user's transactions. False if it isn't theirs.
  *  If it stops being an expense, reimbursements pointing at it are unlinked (Colby, Dec 4). */
+/** True if this user's row is still waiting for its category (auto-added, no rule matched). */
+export async function needsReview(userId: string, id: string): Promise<boolean> {
+  const [row] = await db.select({ needsReview: transaction.needsReview }).from(transaction)
+    .where(and(eq(transaction.userId, userId), eq(transaction.id, id)));
+  return row?.needsReview === true;
+}
+
 export async function updateTransaction(userId: string, id: string, t: TxnInput) {
   const mine = and(eq(transaction.userId, userId), eq(transaction.id, id));
   return db.transaction(async (tx) => {

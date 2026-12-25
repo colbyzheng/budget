@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { deleteKey, resolveCard, saveKey } from "@/db/ingest";
+import { deleteKey, dismissCard, forgetCard, resolveCard, saveKey } from "@/db/ingest";
 import { deletePushSubscription, type PushKeys, savePushSubscription } from "@/db/push";
 import { addPinFailure, getSettings, saveSettings } from "@/db/settings";
 import { hashKey, newKey } from "@/lib/ingest-key";
@@ -102,4 +102,24 @@ export async function assignCard(card: string, accountId: string): Promise<PinRe
   revalidatePath("/", "layout");
   pushIfCrossed(userId, before);
   return { ok: true, message: `Added ${added} transaction${added === 1 ? "" : "s"}.` };
+}
+
+const cardName = (card: unknown): card is string => typeof card === "string" && !!card.trim() && card.length <= 80;
+
+/** Dismiss an unmatched card: its waiting purchases are deleted (they were never counted). */
+export async function dismissWaiting(card: string): Promise<PinResult> {
+  const userId = await requireUserId();
+  if (!cardName(card)) return { ok: false };
+  await dismissCard(userId, card);
+  revalidatePath("/settings");
+  return { ok: true, message: "Dismissed." };
+}
+
+/** Remove a remembered card → account answer. */
+export async function removeCard(card: string): Promise<PinResult> {
+  const userId = await requireUserId();
+  if (!cardName(card)) return { ok: false };
+  await forgetCard(userId, card);
+  revalidatePath("/settings");
+  return { ok: true, message: "Removed." };
 }

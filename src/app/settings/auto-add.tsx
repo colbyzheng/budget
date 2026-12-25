@@ -3,11 +3,12 @@ import { useEffect, useState, useTransition } from "react";
 import { formatCents } from "@/lib/money";
 import { Modal } from "../modal";
 import { box } from "../transactions/ui";
-import { assignCard, createIngestKey, revokeIngestKey } from "./actions";
+import { assignCard, createIngestKey, dismissWaiting, removeCard, revokeIngestKey } from "./actions";
 
 type Props = {
   keyInfo: { hint: string; last: string | null } | null; // `last`: when the newest event arrived, already worded
   cards: { card: string; count: number; cents: number }[]; // card names no account matches yet
+  saved: { card: string; accountId: string }[]; // remembered answers: this card name is that account
   accounts: { id: string; name: string }[];
   endpoint: string;
 };
@@ -15,6 +16,7 @@ type Props = {
 const pill = "pressable inline-flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium";
 const quiet = `${pill} bg-line/40 text-muted hover:bg-line/70 hover:text-ink`;
 const solid = `${pill} bg-ink text-canvas disabled:opacity-40`;
+const danger = `${pill} bg-[var(--danger)]/10 text-[var(--danger)]`;
 const code = "rounded-md bg-line/50 px-1.5 py-0.5 font-mono text-[13px]";
 
 /** A value to paste into the Shortcut, with its own Copy button ("Copied" for a moment after). */
@@ -38,9 +40,10 @@ function Copyable({ value, label }: { value: string; label: string }) {
 
 /** Settings → Auto-add (M12). The key the iPhone signs in with (shown once, then only its last 4), the card names
  *  waiting for an account, and the steps to build the Shortcut. */
-export function AutoAdd({ keyInfo, cards, accounts, endpoint }: Props) {
+export function AutoAdd({ keyInfo, cards, saved, accounts, endpoint }: Props) {
   const [fresh, setFresh] = useState<string | null>(null); // the key just made: this is the only time it exists in full
   const [sure, setSure] = useState(false); // Revoke asks once more, in place
+  const [asking, setAsking] = useState<string | null>(null); // the Dismiss or Remove that is asking once more
   const [guide, setGuide] = useState(false);
   const [guideIn, setGuideIn] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,6 +54,11 @@ export function AutoAdd({ keyInfo, cards, accounts, endpoint }: Props) {
     const t = setTimeout(() => setSure(false), 4000);
     return () => clearTimeout(t);
   }, [sure]);
+  useEffect(() => {
+    if (!asking) return;
+    const t = setTimeout(() => setAsking(null), 4000);
+    return () => clearTimeout(t);
+  }, [asking]);
 
   const create = () => startTransition(async () => setFresh((await createIngestKey()).key));
   const revoke = () => {
@@ -63,6 +71,19 @@ export function AutoAdd({ keyInfo, cards, accounts, endpoint }: Props) {
     const r = await assignCard(card, accountId);
     setNote({ ok: r.ok, text: r.message ?? "" });
   });
+  /** Second tap within 4 s runs it; the first only asks. */
+  const twice = (what: string, run: () => Promise<{ ok: boolean; message?: string }>, done?: string) => {
+    if (asking !== what) return setAsking(what);
+    setAsking(null);
+    startTransition(async () => {
+      const r = await run();
+      setNote({ ok: r.ok, text: r.ok ? done ?? r.message ?? "" : r.message ?? "Couldn't do that. Try again." });
+    });
+  };
+  const remap = (card: string, accountId: string) => startTransition(async () => {
+    const r = await assignCard(card, accountId);
+    setNote({ ok: r.ok, text: r.ok ? "Saved." : r.message ?? "" });
+  });
   const header = `Bearer ${fresh ?? `bk_…${keyInfo?.hint ?? ""}`}`;
 
   return (
@@ -74,7 +95,7 @@ export function AutoAdd({ keyInfo, cards, accounts, endpoint }: Props) {
         </div>
         <button type="button" className={quiet} onClick={() => { setGuide(true); setGuideIn(true); }}>iPhone setup</button>
         {keyInfo
-          ? <button type="button" disabled={pending} onClick={revoke} className={sure ? `${pill} bg-[var(--danger)]/10 text-[var(--danger)]` : quiet}>{sure ? "Revoke key?" : "Revoke"}</button>
+          ? <button type="button" disabled={pending} onClick={revoke} className={sure ? danger : quiet}>{sure ? "Revoke key?" : "Revoke"}</button>
           : <button type="button" disabled={pending} onClick={create} className={solid}>Create key</button>}
       </div>
 
@@ -92,7 +113,27 @@ export function AutoAdd({ keyInfo, cards, accounts, endpoint }: Props) {
             {note && <span role="status" className={note.ok ? "text-back" : "text-[var(--danger)]"}>{note.text}</span>}
           </h3>
           <ul className="divide-y divide-line">
-            {cards.map((c) => <CardRow key={c.card.toLowerCase()} c={c} accounts={accounts} disabled={pending} onAssign={assign} />)}
+            {cards.map((c) => <CardRow key={c.card.toLowerCase()} c={c} accounts={accounts} disabled={pending} onAssign={assign}
+              asking={asking === `dismiss:${c.card}`} onDismiss={() => twice(`dismiss:${c.card}`, () => dismissWaiting(c.card))} />)}
+          </ul>
+        </div>
+      )}
+      {saved.length > 0 && (
+        <div className="swap-in px-4 pb-3">
+          <h3 className="mb-1 text-[13px] font-medium text-muted">Remembered cards</h3>
+          <ul className="divide-y divide-line">
+            {saved.map((m) => (
+              <li key={m.card} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-sm">
+                <p className="min-w-0 flex-1 basis-40 truncate font-medium">{m.card}</p>
+                <select aria-label={`Account for ${m.card}`} value={accounts.some((a) => a.id === m.accountId) ? m.accountId : ""} disabled={pending}
+                  onChange={(e) => remap(m.card, e.target.value)} className={`${box} w-48 max-sm:flex-1 pointer-coarse:h-11`}>
+                  <option value="" disabled hidden>Account</option>
+                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+                <button type="button" disabled={pending} onClick={() => twice(`remove:${m.card}`, () => removeCard(m.card))}
+                  className={`${asking === `remove:${m.card}` ? danger : quiet} pointer-coarse:h-11`}>{asking === `remove:${m.card}` ? "Remove?" : "Remove"}</button>
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -128,9 +169,10 @@ export function AutoAdd({ keyInfo, cards, accounts, endpoint }: Props) {
   );
 }
 
-/** One unmatched card: what's waiting on it, an account to pick, and Add (remembered for next time). */
-function CardRow({ c, accounts, disabled, onAssign }: {
+/** One unmatched card: what's waiting on it, an account to pick and Add (remembered for next time), or Dismiss (asks once more). */
+function CardRow({ c, accounts, disabled, onAssign, asking, onDismiss }: {
   c: Props["cards"][number]; accounts: Props["accounts"]; disabled: boolean; onAssign: (card: string, accountId: string) => void;
+  asking: boolean; onDismiss: () => void;
 }) {
   const [accountId, setAccountId] = useState("");
   return (
@@ -144,6 +186,7 @@ function CardRow({ c, accounts, disabled, onAssign }: {
         {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
       <button type="button" disabled={disabled || !accountId} onClick={() => onAssign(c.card, accountId)} className={`${solid} pointer-coarse:h-11`}>Add</button>
+      <button type="button" disabled={disabled} onClick={onDismiss} className={`${asking ? danger : quiet} pointer-coarse:h-11`}>{asking ? `Delete ${c.count}?` : "Dismiss"}</button>
     </li>
   );
 }

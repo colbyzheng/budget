@@ -44,12 +44,12 @@ export function parseEvent(body: unknown): { ok: true; event: IngestEvent } | { 
 /** How card names are compared and remembered: lower case, single spaces. */
 export const cardKey = (card: string) => card.toLowerCase().replace(/\s+/g, " ").trim();
 
-// Words every card has, so they can't decide a match.
-const FILLER = new Set(["card", "credit", "debit", "visa", "mastercard", "amex", "rewards", "the", "of"]);
+// Words many cards and accounts share, so they can't decide a match: "Apple Card" is not "Apple Cash".
+const FILLER = new Set(["card", "credit", "debit", "visa", "mastercard", "amex", "rewards", "the", "of", "apple", "cash", "checking", "savings"]);
 const words = (name: string) => cardKey(name).split(/[^a-z0-9]+/).filter((w) => w && !FILLER.has(w));
 
 /** The account a Wallet card name means: a mapping Colby saved, else the same name, else the one account sharing
- *  the most words with it ("Savor" → "CapOne Savor"). A tie or no shared word = null: ask, never guess. */
+ *  the most distinctive words with it ("Savor" → "CapOne Savor"). A tie or no such word = null: ask, never guess. */
 export function matchCard(card: string, accounts: { id: string; name: string }[], saved: { card: string; accountId: string }[]): string | null {
   const key = cardKey(card);
   const known = saved.find((m) => m.card === key && accounts.some((a) => a.id === m.accountId));
@@ -62,10 +62,10 @@ export function matchCard(card: string, accounts: { id: string; name: string }[]
   return scored.length && scored[0].n > (scored[1]?.n ?? 0) ? scored[0].id : null;
 }
 
-export const RETRY_MS = 90_000;
+export const RETRY_MS = 60_000;
 type Seen = { card: string; merchant: string; cents: number; at: number };
 
-/** A Shortcut can fire twice for one tap: the same card, merchant and amount within about a minute is one purchase. */
+/** A Shortcut can fire twice for one tap: the same card, merchant and amount within a minute is one purchase. */
 export const isRetry = (e: Seen, recent: Seen[], within = RETRY_MS) =>
   recent.some((r) => r.cents === e.cents && cardKey(r.card) === cardKey(e.card)
     && cardKey(r.merchant) === cardKey(e.merchant) && Math.abs(e.at - r.at) <= within);

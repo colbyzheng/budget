@@ -13,6 +13,10 @@ test("an event becomes a transaction: card finds the account, a rule picks the c
   expect(matchCard("apple cash", accounts, [])).toBe("apple"); // the same name beats a shared word
   expect(matchCard("Unlimited Cash Rewards Visa", accounts, [])).toBe("boa");
   expect(matchCard("Platinum Debit", accounts, [])).toBeNull(); // no shared word: ask
+  // A common word alone never picks an account, and a tie asks.
+  const banks = [...accounts, { id: "north", name: "Northbank Checking" }, { id: "blue", name: "Harbor Blue" }, { id: "gold", name: "Harbor Gold" }];
+  expect(["Apple Card", "Westbank Checking", "Cash Rewards Credit Card", "Harbor Debit"].map((c) => matchCard(c, banks, []))).toEqual([null, null, null, null]);
+  expect(matchCard("Harbor Gold Debit", banks, [])).toBe("gold");
   expect(matchCard("Platinum Debit", accounts, [{ card: "platinum debit", accountId: "cash" }])).toBe("cash"); // remembered
 
   const parsed = parseEvent({ amount: "$4.75", merchant: "Corner Coffee", card: "Savor" });
@@ -25,6 +29,7 @@ test("an event becomes a transaction: card finds the account, a rule picks the c
 
   const first = { card: "Savor", merchant: "Corner Coffee", cents: 475, at: 0 };
   expect(isRetry({ ...first, card: "savor ", at: 60_000 }, [first])).toBe(true);
+  expect(isRetry({ ...first, at: 61_000 }, [first])).toBe(false); // past a minute
   expect(isRetry({ ...first, at: 5 * 60_000 }, [first])).toBe(false); // a second coffee later is real
   expect(isRetry({ ...first, cents: 500, at: 1000 }, [first])).toBe(false);
   expect(parseEvent({ amount: "12,34", card: "Savor" })).toEqual({ ok: false, error: "bad_amount" });

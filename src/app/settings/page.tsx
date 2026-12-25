@@ -13,14 +13,14 @@ async function Notifications() {
   return <NotificationsSwitch publicKey={process.env.VAPID_PUBLIC_KEY ?? ""} />;
 }
 
-/** Auto-add: the key's last 4 and last event, unmatched cards, and this site's own address for the Shortcut's URL. */
+/** Auto-add: the key's last 4 and last event, unmatched and remembered cards, and this site's own address for the Shortcut's URL. */
 async function AutoAddSection() {
   const userId = await requireUserId();
-  const [{ key, cards }, accounts, h] = await Promise.all([autoAddState(userId), spendAccounts(userId), headers()]);
+  const [{ key, cards, saved }, accounts, h] = await Promise.all([autoAddState(userId), spendAccounts(userId), headers()]);
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const endpoint = `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}/api/ingest`;
   const last = key?.lastEventAt?.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) ?? null;
-  return <AutoAdd keyInfo={key && { hint: key.hint, last }} cards={cards} accounts={accounts} endpoint={endpoint} />;
+  return <AutoAdd keyInfo={key && { hint: key.hint, last }} cards={cards} saved={saved} accounts={accounts} endpoint={endpoint} />;
 }
 
 export default function SettingsPage() {

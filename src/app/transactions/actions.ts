@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, expenseOnSavings, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, expenseOnSavings, needsReview, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
 import { patchError, type BulkPatch } from "@/lib/bulk";
 import { monthNet, pushIfCrossed } from "@/lib/push";
 import { requireUserId } from "@/lib/session";
@@ -36,9 +36,11 @@ export async function createTransaction(_prev: ActionState, formData: FormData) 
   return save(formData, insertTransaction);
 }
 
-/** Bound to one id by the edit form: updateTransaction.bind(null, id). */
+/** Bound to one id by the edit form: updateTransaction.bind(null, id).
+ *  A Review row (auto-added, no category yet) can still have its other fields fixed; picking a category clears the flag. */
 export async function updateTransaction(id: string, _prev: ActionState, formData: FormData) {
-  return save(formData, (userId, t) => updateRow(userId, id, t), id);
+  const review = await needsReview(await requireUserId(), id);
+  return save(formData, (userId, t) => updateRow(userId, id, t), id, true, review);
 }
 
 /** Bulk edit from the table. Called directly (not a form), so check the input's shape too. */

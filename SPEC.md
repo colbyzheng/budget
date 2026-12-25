@@ -68,6 +68,13 @@ Editable subcategories (e.g. Food → Groceries / Dining / Boba) and free-form t
   - iOS Shortcuts Wallet trigger (covers Apple Cash)
   - CSV import
   - Gmail alert parsing
+- **Auto-add (rules, Dec 24):** an iPhone Shortcut posts each Apple Pay tap (amount, merchant, card).
+  - The row counts right away, like a manual add. If no Rule gives it a category, it goes in with a
+    Review flag until one is picked.
+  - The card's name finds the account. If the name is unknown, the app asks once and remembers the answer.
+  - The same card, merchant and amount within a minute is one purchase.
+  - CSV import skips a bank row when the app already has the same account and amount within 3 days.
+  - Money in follows `guessType` (payback or income), as in CSV import.
 - Auto-mirror to the Google Sheet.
 - Offline entry queue.
 - Budget rollover.

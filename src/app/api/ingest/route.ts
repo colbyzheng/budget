@@ -62,9 +62,9 @@ export async function POST(request: Request) {
   const parsed = parseEvent(body);
   if (!parsed.ok) return reply(400, { ok: false, error: parsed.error });
 
-  const before = monthNet(owner.userId); // read alongside the save, so the $500 alert adds no wait
-  let status;
+  let status, before;
   try {
+    before = await monthNet(owner.userId); // read before the save, so the $500 alert compares before and after
     status = await recordEvent(owner.userId, parsed.event, todayLocal());
   } catch (e) {
     return failed(e);
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   if (status === "limited") return slow();
   if (status === "added" || status === "review") {
     revalidatePath("/", "layout"); // same as a manual add: every page sees it
-    pushIfCrossed(owner.userId, await before);
+    pushIfCrossed(owner.userId, before);
   } else if (status === "waiting") revalidatePath("/settings");
   return reply(200, { ok: true, status });
 }

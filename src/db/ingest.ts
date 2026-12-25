@@ -34,12 +34,11 @@ export const spendAccounts = (userId: string, tx: Tx | typeof db = db) =>
 
 /** What turning an event into a transaction needs: those accounts, the saved card names, and the Rules. */
 async function lookups(tx: Tx, userId: string) {
-  const [accounts, saved, rules] = await Promise.all([
-    spendAccounts(userId, tx),
-    tx.select({ card: ingestCard.card, accountId: ingestCard.accountId }).from(ingestCard).where(eq(ingestCard.userId, userId)),
-    tx.select({ match: categoryRule.match, categoryId: categoryRule.categoryId, subcategoryId: categoryRule.subcategoryId })
-      .from(categoryRule).where(eq(categoryRule.userId, userId)),
-  ]);
+  // One after another: a transaction has one connection, and the Supabase pooler hangs on pipelined queries (src/db/index.ts).
+  const accounts = await spendAccounts(userId, tx);
+  const saved = await tx.select({ card: ingestCard.card, accountId: ingestCard.accountId }).from(ingestCard).where(eq(ingestCard.userId, userId));
+  const rules = await tx.select({ match: categoryRule.match, categoryId: categoryRule.categoryId, subcategoryId: categoryRule.subcategoryId })
+    .from(categoryRule).where(eq(categoryRule.userId, userId));
   return { accounts, saved, rules: rules satisfies Rule[] };
 }
 
@@ -79,17 +78,26 @@ export async function recordEvent(userId: string, e: IngestEvent, date: string, 
   });
 }
 
-/** Settings → Auto-add: the key (never the key itself), and the card names still waiting for an account. */
+/** Settings → Auto-add: the key (never the key itself), the card names still waiting for an account, and the remembered ones. */
 export async function autoAddState(userId: string) {
-  const [[key], cards] = await Promise.all([
+  const [[key], cards, saved] = await Promise.all([
     db.select({ hint: ingestToken.hint, createdAt: ingestToken.createdAt, lastEventAt: ingestToken.lastEventAt })
       .from(ingestToken).where(eq(ingestToken.userId, userId)),
     db.select({ card: sql<string>`min(${ingestEvent.card})`, count: sql<number>`count(*)::int`, cents: sql<number>`sum(${ingestEvent.cents})::int` })
       .from(ingestEvent).where(and(eq(ingestEvent.userId, userId), eq(ingestEvent.status, "waiting")))
       .groupBy(sql`lower(${ingestEvent.card})`).orderBy(sql`min(${ingestEvent.createdAt})`),
+    db.select({ card: ingestCard.card, accountId: ingestCard.accountId }).from(ingestCard).where(eq(ingestCard.userId, userId)).orderBy(ingestCard.card),
   ]);
-  return { key: key ?? null, cards };
+  return { key: key ?? null, cards, saved };
 }
+
+/** Dismiss: drops the purchases waiting on a card (a test post, a card he doesn't track). Nothing was counted yet. */
+export const dismissCard = (userId: string, card: string) =>
+  db.delete(ingestEvent).where(and(eq(ingestEvent.userId, userId), eq(ingestEvent.status, "waiting"), sql`lower(${ingestEvent.card}) = ${cardKey(card)}`));
+
+/** Forgets a remembered card → account answer. Its past purchases stay; the next tap matches by name or asks again. */
+export const forgetCard = (userId: string, card: string) =>
+  db.delete(ingestCard).where(and(eq(ingestCard.userId, userId), eq(ingestCard.card, cardKey(card))));
 
 /** Colby says which account a card is: remember it, then add every purchase that was waiting on that card.
  *  Returns how many were added, or null if the account isn't his (or can't take purchases). */

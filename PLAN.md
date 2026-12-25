@@ -45,5 +45,9 @@ Candidates for Colby: aggregation queries, budget math, alert threshold logic.
 Passkey sign-in, read-only demo user + seed data, CSV/JSON export, README with screenshots and
 architecture, Playwright smoke test (sign in → add transaction → see it on dashboard), pick real name.
 
+## M12 — Auto-add
+Purchases arrive on their own. Done: Apple Pay taps, posted by an iPhone Shortcut to `POST /api/ingest`
+(own key, Review list, unmatched cards in Settings). Next: alert texts for Venmo/Zelle, then Teller.
+
 ## v2
 Sync provider, Google Sheet mirror, Apple Cash via iOS Shortcuts, offline queue, rollover.
