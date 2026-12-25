@@ -35,7 +35,7 @@ import. v2 = automatic bank sync.
 
 ## File map
 - Docs: `SPEC.md`, `PLAN.md`, `CLAUDE.md`, `CONTEXT.md`, `README.md`
-- `src/db/`: `index.ts` (Drizzle client), `schema.ts` (barrel), `auth-schema.ts` (Better Auth tables), `app-schema.ts` (9 app tables + check rules). Migrations in `drizzle/` (0002 applied to Supabase).
+- `src/db/`: `index.ts` (Drizzle client), `schema.ts` (barrel), `auth-schema.ts` (Better Auth tables), `app-schema.ts` (9 app tables + check rules). Migrations in `drizzle/`.
 - `src/app/transactions/`: `page.tsx` (filters + table), `transaction-table.tsx` (click-to-edit cells, ⋯ full edit, ✕ delete + Undo, bulk bar), `entry-form.tsx` (add + edit mode), `filter-bar.tsx` (filters in the URL), `modal.tsx`, `ui.ts`, `actions.ts` (every write: validate → ownership → write → refresh all pages). `src/app/add-panel.tsx`: + / `n` panel in the root layout when signed in · `src/db/queries.ts` (all queries take userId) · `src/lib/{money,txn-input,parents,bulk,filters,suggest,dates,session,app-icon}.ts` · `src/app/{manifest,icon,apple-icon}.ts(x)` · `public/sw.js` (push + offline fallback), `public/offline.html`
 - `src/lib/balance.ts` (Colby's; account balance from transactions) · `scripts/seed.mjs` (`npm run db:seed`, idempotent upsert of accounts + categories) · `scripts/db-common.mjs` (account list + user lookup, shared)
 - Import: `src/lib/sheet-import.ts` (row → transaction rules, ids, totals; + test) · `scripts/import/{read-sheet,write-rows}.ts` · `scripts/import-sheet.mts` (`npm run db:import -- import/Budgeting.xlsx [--write]`; dry run by default; re-runs skip rows by import id, so a row edited in the sheet would import again: fix rows in the app). The .xlsx lives in `import/`, gitignored.
