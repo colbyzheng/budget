@@ -107,7 +107,7 @@ async function Year({ searchParams }: PageProps<"/year">) {
           <ol className="mt-1.5 divide-y divide-line">
             {biggest.map((b) => (
               <li key={b.id} className="flex items-baseline gap-3 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{b.description || b.category}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{b.description || b.category || "Uncategorized"}</span>
                 <span className="shrink-0 text-xs text-muted">{new Date(`${b.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
                 <span className="amount w-24 shrink-0 text-right tabular-nums">{formatCents(b.amountCents)}</span>
               </li>

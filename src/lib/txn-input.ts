@@ -41,7 +41,8 @@ const ONLY_FOR: Record<string, TxnType[]> = {
 
 type Result = { ok: true; value: TxnInput } | { ok: false; error: string };
 
-export function parseTxnInput(f: Record<string, string | undefined>): Result {
+/** `review`: an auto-added expense still waiting for its category may be put back without one (Undo). */
+export function parseTxnInput(f: Record<string, string | undefined>, review = false): Result {
   const get = (k: string) => f[k]?.trim() || null;
   const fail = (error: string): Result => ({ ok: false, error });
 
@@ -65,7 +66,7 @@ export function parseTxnInput(f: Record<string, string | undefined>): Result {
   if (toAccountId === accountId) return fail("From and To must be different accounts.");
 
   const categoryId = get("categoryId");
-  if (type === "expense" && !categoryId) return fail("Expenses need a category.");
+  if (type === "expense" && !categoryId && !review) return fail("Expenses need a category.");
   const subcategoryId = get("subcategoryId");
   if (subcategoryId && !categoryId) return fail("Pick a category for that subcategory.");
 

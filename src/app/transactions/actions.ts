@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, expenseOnSavings, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
+import { bulkUpdate, deleteTransaction as deleteRow, restoreTransaction as restoreRow, type DeletedTxn, insertTransaction, expenseOnSavings, needsReview, ownsPatch, ownsRefs, updateTransaction as updateRow } from "@/db/queries";
 import { patchError, type BulkPatch } from "@/lib/bulk";
 import { monthNet, pushIfCrossed } from "@/lib/push";
 import { requireUserId } from "@/lib/session";
@@ -12,10 +12,10 @@ const refresh = () => revalidatePath("/", "layout");
 export type ActionState = { ok: boolean; message: string } | null;
 
 /** Shared by create and edit: who → valid? → yours? → write → refresh. */
-async function save(formData: FormData, write: (userId: string, t: TxnInput) => Promise<boolean>, editingId?: string, alert = true): Promise<ActionState> {
+async function save(formData: FormData, write: (userId: string, t: TxnInput) => Promise<boolean>, editingId?: string, alert = true, review = false): Promise<ActionState> {
   const userId = await requireUserId();
   const before = alert ? monthNet(userId) : null; // read alongside the checks below, so the $500 alert adds no wait
-  const parsed = parseTxnInput(Object.fromEntries([...formData].map(([k, v]) => [k, String(v)])));
+  const parsed = parseTxnInput(Object.fromEntries([...formData].map(([k, v]) => [k, String(v)])), review);
   if (!parsed.ok) return { ok: false, message: parsed.error };
   if (editingId && parsed.value.reimbursesId === editingId) return { ok: false, message: "A reimbursement can't pay back itself." };
   if (!(await ownsRefs(userId, parsed.value))) return { ok: false, message: "Unknown account, category, or parent." };
@@ -36,9 +36,11 @@ export async function createTransaction(_prev: ActionState, formData: FormData) 
   return save(formData, insertTransaction);
 }
 
-/** Bound to one id by the edit form: updateTransaction.bind(null, id). */
+/** Bound to one id by the edit form: updateTransaction.bind(null, id).
+ *  A Review row (auto-added, no category yet) can still have its other fields fixed; picking a category clears the flag. */
 export async function updateTransaction(id: string, _prev: ActionState, formData: FormData) {
-  return save(formData, (userId, t) => updateRow(userId, id, t), id);
+  const review = await needsReview(await requireUserId(), id);
+  return save(formData, (userId, t) => updateRow(userId, id, t), id, true, review);
 }
 
 /** Bulk edit from the table. Called directly (not a form), so check the input's shape too. */
@@ -75,6 +77,6 @@ export async function undoDelete(d: DeletedTxn): Promise<ActionState> {
   for (const [k, v] of Object.entries(toFields(d.row))) data.set(k, v);
   const clean = { ...d, childIds: d.childIds.filter((x) => typeof x === "string").slice(0, 500) };
   // No $500 push: Undo puts back spending that was already counted (and alerted) before the delete.
-  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id, false);
+  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id, false, d.row.needsReview === true);
   return result?.ok ? { ok: true, message: "Restored." } : result;
 }

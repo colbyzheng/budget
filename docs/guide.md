@@ -128,8 +128,12 @@ Pick the account, choose a bank CSV, review the preview of new rows, then **Add 
 
 ### Rules
 
-A rule gives imported rows a category when the description **contains** a word, ignoring case (`ruleFor`, `src/lib/rules.ts`). Longer words win. A rule only fills an empty category (`categorize`). A live preview shows matches as you type. Rules apply only to Import; the + panel uses `suggestCategory`.
+A rule gives imported rows a category when the description **contains** a word, ignoring case (`ruleFor`, `src/lib/rules.ts`). Longer words win. A rule only fills an empty category (`categorize`). A live preview shows matches as you type. Rules apply to Import and to auto-added purchases; the + panel uses `suggestCategory`.
 
 ### Settings
 
 The **Notifications** switch subscribes this device to the $500 push (`savePush`). On iPhone it only works from the Home Screen app. The eye button in the top bar blurs every amount; showing them again needs a 4–8 digit PIN (`validPin`), hashed with `scrypt` (`hashPin`) and compared in constant time. `PIN_TRIES = 5` wrong in a row locks it for `PIN_LOCK_MS` (5 minutes).
+
+### Auto-add (Apple Pay)
+
+An iPhone Shortcuts automation (Wallet **Transaction** trigger) posts each tap to `POST /api/ingest` as JSON: `amount`, `merchant`, `card`. It signs in with a key from **Settings → Auto-add** (`Authorization: Bearer …`), shown once; only its SHA-256 is stored. `parseAmount` turns "$12.34" into cents, `matchCard` finds the account by the card's name, and `isRetry` drops a repeat of the same card, merchant and amount within 60 seconds (`src/lib/ingest.ts`). The row goes straight into Transactions with `source = sync` and counts like a manual add. A [rule](#rules) picks its category; with none it gets a **Review** badge and sits in Home's Review list until you choose one. A card name that matches no account waits in Settings until you say which account it is; that answer is remembered, and can be changed or removed under **Remembered cards**. Or **Dismiss** it (deletes its waiting purchases); that isn't remembered, so the next tap on that card waits again. Words many names share ("card", "cash", "checking", "apple") never decide a match. Import already skips a bank row that matches an app row, so an auto-added purchase isn't imported twice.
