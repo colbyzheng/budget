@@ -25,3 +25,6 @@ npm-debug.log*
 # Agent test login (Colby's saved session) and Playwright MCP scratch: never commit
 .auth/
 .playwright-mcp/
+
+# agents' shared standup notes
+/.claude/standup.md
