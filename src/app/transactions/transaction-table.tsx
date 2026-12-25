@@ -45,7 +45,7 @@ const autoMark = (
 const PANEL_MS = 300; // the side panel's slide, same as the list's width change
 /** The edit form's starting point for a row, including what it pays back (kept as a choice in "Pays back"). */
 const editingOf = (r: TableRow) => ({
-  id: r.id, fields: toFields(r),
+  id: r.id, fields: toFields(r), needsReview: r.needsReview === true,
   parent: r.reimbursesId && r.parentDate ? { id: r.reimbursesId, date: r.parentDate, description: r.parentDescription ?? "" } : undefined,
 });
 

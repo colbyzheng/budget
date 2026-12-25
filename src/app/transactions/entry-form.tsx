@@ -24,7 +24,8 @@ type Props = {
   recent?: Recent[];
   // Edit mode (the table's ⋯ button): start from a saved row, save over it, then close (Colby, Dec 4).
   // `parent`: the expense it already pays back, kept as a choice even when nobody owes on it.
-  editing?: { id: string; fields: Record<string, string>; parent?: { id: string; date: string; description: string } };
+  // `needsReview`: an auto-added row still waiting for its category; it can be saved without one.
+  editing?: { id: string; fields: Record<string, string>; needsReview?: boolean; parent?: { id: string; date: string; description: string } };
   onDone?: () => void;
   onDelete?: () => void; // edit mode: the Delete button (the phone has no row ✕)
   // The Add panel's title row; it places the Recent button (which needs this form's state) where it wants.
@@ -42,14 +43,14 @@ const inputCls =
   "aria-invalid:shadow-[inset_0_0_0_1.5px_var(--danger)] has-[option[value='']:checked]:text-muted";
 
 /** What must be filled in before saving. Each message says how to fix it (no "invalid input"). */
-function check(v: Record<string, string>): Record<string, string> {
+function check(v: Record<string, string>, review = false): Record<string, string> {
   const e: Record<string, string> = {};
   if (!v.date) e.date = "Pick a date.";
   if (!parseCents(v.amount ?? "")) e.amount = "Enter an amount, like 12.50.";
   if (!v.accountId) e.accountId = "Choose an account.";
   if (v.type === "transfer" && !v.toAccountId) e.toAccountId = "Choose where the money went.";
   if (v.type === "transfer" && v.toAccountId && v.toAccountId === v.accountId) e.toAccountId = "Pick a different account.";
-  if (v.type === "expense" && !v.categoryId) e.categoryId = "Choose a category.";
+  if (v.type === "expense" && !v.categoryId && !review) e.categoryId = "Choose a category.";
   return e;
 }
 
@@ -125,7 +126,7 @@ export function EntryForm({ accounts, categories, subcategories, owed, history, 
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); // we decide what clears, not the browser
-    const found = check(v);
+    const found = check(v, editing?.needsReview);
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) {
