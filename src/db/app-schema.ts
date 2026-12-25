@@ -135,8 +135,10 @@ export const transaction = pgTable(
     // Deleting an event or chapter keeps its transactions, unlinked.
     eventId: text("trip_id").references(() => txnGroup.id, { onDelete: "set null" }),
     chapterId: text("chapter_id").references(() => txnGroup.id, { onDelete: "set null" }),
-    source: txnSource("source").notNull().default("manual"),
+    source: txnSource("source").notNull().default("manual"), // "sync" = auto-added (Apple Pay, M12)
     externalId: text("external_id"),
+    // Auto-added with no rule to pick a category (M12): shows a Review badge until it's categorized.
+    needsReview: boolean("needs_review").notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -152,7 +154,8 @@ export const transaction = pgTable(
     check("transfer_iff_to_account", sql`(${t.type} = 'transfer') = (${t.toAccountId} is not null)`),
     check("transfer_not_to_self", sql`${t.toAccountId} <> ${t.accountId}`),
     check("subcategory_needs_category", sql`${t.subcategoryId} is null or ${t.categoryId} is not null`),
-    check("expense_has_category", sql`${t.type} <> 'expense' or ${t.categoryId} is not null`),
+    // An auto-added expense may wait for its category, but only while it's flagged for review.
+    check("expense_has_category", sql`${t.type} <> 'expense' or ${t.categoryId} is not null or ${t.needsReview}`),
     check("reimburses_only_reimbursement", sql`${t.reimbursesId} is null or ${t.type} = 'reimbursement'`),
     check("income_source_only_income", sql`${t.incomeSource} is null or ${t.type} = 'income'`),
     check(
@@ -251,3 +254,42 @@ export const subscriptionPin = pgTable("subscription_pin", {
   keep: boolean("keep").notNull(), // true: always a subscription; false: never
   ...timestamps,
 }, (t) => [primaryKey({ columns: [t.userId, t.key] })]).enableRLS();
+
+// Auto-add (M12): the iPhone's Apple Pay shortcut posts each tap to /api/ingest with a key.
+// One key per user. Only its SHA-256 is kept, so a database leak can't be replayed as a key.
+export const ingestToken = pgTable("ingest_token", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  hint: text("hint").notNull(), // the key's last 4 characters, to recognise it in Settings
+  lastEventAt: timestamp("last_event_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}).enableRLS();
+
+// Which account a Wallet card name means, once Colby has said so (names that match an account need no row).
+export const ingestCard = pgTable("ingest_card", {
+  userId: userId(),
+  card: text("card").notNull(), // lower-cased, single-spaced (cardKey)
+  accountId: text("account_id").notNull().references(() => moneyAccount.id, { onDelete: "cascade" }),
+  ...timestamps,
+}, (t) => [primaryKey({ columns: [t.userId, t.card] })]).enableRLS();
+
+export const ingestStatus = pgEnum("ingest_status", ["added", "waiting"]);
+
+// Every event the endpoint accepted, as it arrived. "waiting" = its card isn't matched to an account yet.
+export const ingestEvent = pgTable("ingest_event", {
+  id: id(),
+  userId: userId(),
+  source: text("source").notNull(), // "apple_pay" now; alert texts later
+  card: text("card").notNull(),
+  merchant: text("merchant").notNull(),
+  cents: integer("cents").notNull(), // money out is positive, money in negative (a bank row's sign)
+  date: date("date", { mode: "string" }).notNull(), // the day it arrived, in Colby's timezone
+  status: ingestStatus("status").notNull(),
+  // Deleting the transaction keeps the event, unlinked.
+  transactionId: text("transaction_id").references(() => transaction.id, { onDelete: "set null" }),
+  raw: jsonb("raw").notNull(), // the fields as sent
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("ingest_event_user_created").on(t.userId, t.createdAt),
+  check("ingest_event_cents_nonzero", sql`${t.cents} <> 0`),
+]).enableRLS();

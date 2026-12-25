@@ -12,10 +12,10 @@ const refresh = () => revalidatePath("/", "layout");
 export type ActionState = { ok: boolean; message: string } | null;
 
 /** Shared by create and edit: who → valid? → yours? → write → refresh. */
-async function save(formData: FormData, write: (userId: string, t: TxnInput) => Promise<boolean>, editingId?: string, alert = true): Promise<ActionState> {
+async function save(formData: FormData, write: (userId: string, t: TxnInput) => Promise<boolean>, editingId?: string, alert = true, review = false): Promise<ActionState> {
   const userId = await requireUserId();
   const before = alert ? monthNet(userId) : null; // read alongside the checks below, so the $500 alert adds no wait
-  const parsed = parseTxnInput(Object.fromEntries([...formData].map(([k, v]) => [k, String(v)])));
+  const parsed = parseTxnInput(Object.fromEntries([...formData].map(([k, v]) => [k, String(v)])), review);
   if (!parsed.ok) return { ok: false, message: parsed.error };
   if (editingId && parsed.value.reimbursesId === editingId) return { ok: false, message: "A reimbursement can't pay back itself." };
   if (!(await ownsRefs(userId, parsed.value))) return { ok: false, message: "Unknown account, category, or parent." };
@@ -75,6 +75,6 @@ export async function undoDelete(d: DeletedTxn): Promise<ActionState> {
   for (const [k, v] of Object.entries(toFields(d.row))) data.set(k, v);
   const clean = { ...d, childIds: d.childIds.filter((x) => typeof x === "string").slice(0, 500) };
   // No $500 push: Undo puts back spending that was already counted (and alerted) before the delete.
-  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id, false);
+  const result = await save(data, (userId, t) => restoreRow(userId, clean, t), d.row.id, false, d.row.needsReview === true);
   return result?.ok ? { ok: true, message: "Restored." } : result;
 }

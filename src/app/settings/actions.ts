@@ -1,8 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { deleteKey, resolveCard, saveKey } from "@/db/ingest";
 import { deletePushSubscription, type PushKeys, savePushSubscription } from "@/db/push";
 import { addPinFailure, getSettings, saveSettings } from "@/db/settings";
+import { hashKey, newKey } from "@/lib/ingest-key";
 import { hashPin, PIN_LOCK_MS, PIN_TRIES, pinMatches, validPin } from "@/lib/pin";
+import { monthNet, pushIfCrossed } from "@/lib/push";
 import { requireUserId } from "@/lib/session";
 import { parseLayout } from "@/lib/widgets";
 
@@ -65,4 +68,38 @@ export async function removePush(endpoint: string): Promise<PinResult> {
   if (typeof endpoint !== "string") return { ok: false };
   await deletePushSubscription(await requireUserId(), endpoint);
   return { ok: true };
+}
+
+/** Auto-add: makes the key the iPhone's Shortcut signs in with. Returned once, here; only its hash is kept,
+ *  so it can't be shown again. Making another replaces it. */
+export async function createIngestKey(): Promise<{ key: string }> {
+  const userId = await requireUserId();
+  const key = newKey();
+  await saveKey(userId, hashKey(key), key.slice(-4));
+  revalidatePath("/settings");
+  return { key };
+}
+
+export async function revokeIngestKey(): Promise<PinResult> {
+  await deleteKey(await requireUserId());
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+/** "This card is that account": remembered, and the purchases that were waiting on it go in (counted like any add). */
+export async function assignCard(card: string, accountId: string): Promise<PinResult> {
+  const userId = await requireUserId();
+  if (typeof card !== "string" || typeof accountId !== "string" || !card.trim() || card.length > 80) return { ok: false, message: "Choose an account." };
+  const before = await monthNet(userId);
+  let added: number | null;
+  try {
+    added = await resolveCard(userId, card, accountId);
+  } catch (e) {
+    console.error("assign card failed", e);
+    return { ok: false, message: "Couldn't add those. Try again." };
+  }
+  if (added === null) return { ok: false, message: "Choose an account." };
+  revalidatePath("/", "layout");
+  pushIfCrossed(userId, before);
+  return { ok: true, message: `Added ${added} transaction${added === 1 ? "" : "s"}.` };
 }

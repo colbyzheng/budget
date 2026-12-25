@@ -4,6 +4,7 @@ import { budgetRows } from "@/db/budgets";
 import { spendingSums } from "@/db/queries";
 import { getSettings } from "@/db/settings";
 import { listGroups } from "@/db/groups";
+import { listCategories, reviewRows } from "@/db/ingest";
 import { limitsFor } from "@/lib/budgets";
 import { todayLocal } from "@/lib/dates";
 import { monthRange } from "@/lib/filters";
@@ -15,6 +16,7 @@ import { Calendar } from "../dashboard/calendar";
 import { Donut } from "../dashboard/donut";
 import { MonthBars } from "../dashboard/month-bars";
 import { MonthOverview } from "../dashboard/month-overview";
+import { ReviewList } from "../dashboard/review-list";
 import { PaceChart, type Comparison } from "../dashboard/pace-chart";
 import { BANNER_COOKIE, listed, monthName } from "../dashboard/ui";
 import { Switcher } from "../dashboard/switcher";
@@ -39,12 +41,14 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const span = Array.from({ length: 24 }, (_, i) => addMonths(thisMonthNow, i - 23)); // the month picker's range
 
   // One query covers the two years; everything below is cut from it.
-  const [all, settings, events, budgets, jar] = await Promise.all([
+  const [all, settings, events, budgets, jar, review, categoryList] = await Promise.all([
     spendingSums(userId, monthRange(span[0])[0], monthRange(thisMonthNow)[1]),
     getSettings(userId),
     listGroups(userId, "event"),
     budgetRows(userId, month),
     cookies(),
+    reviewRows(userId),
+    listCategories(userId),
   ]);
   // Chips keep one order across months (most used over the two years first), so each stays where your thumb expects it.
   const rank = spendingBy(all, "account").map((a) => a.id);
@@ -105,6 +109,9 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
       <div className="mt-3">
         <AccountChips month={month} accounts={accounts} accountId={picked} allCents={totalSpent(inMonth(all, month))} />
       </div>
+      {/* Auto-added purchases waiting for a category: about now, so no month or chip hides them. key: a refresh after
+          filing one starts the list clean. */}
+      <ReviewList key={review.map((r) => r.id).join()} rows={review} categories={categoryList} />
       <div className="switch-dim mt-8">
         <WidgetBoard layout={parseLayout(settings?.homeLayout) ?? DEFAULT_LAYOUT} widgets={widgets} />
       </div>

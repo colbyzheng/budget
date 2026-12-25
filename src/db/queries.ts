@@ -126,6 +126,8 @@ export async function listTransactions(userId: string, filters: Filters = {}, li
       splitPeople: transaction.splitPeople,
       eventId: transaction.eventId,
       chapterId: transaction.chapterId,
+      source: transaction.source,
+      needsReview: transaction.needsReview,
       account: moneyAccount.name,
       toAccount: to.name,
       category: category.name,
@@ -199,7 +201,9 @@ export async function insertTransaction(userId: string, t: TxnInput) {
 export async function updateTransaction(userId: string, id: string, t: TxnInput) {
   const mine = and(eq(transaction.userId, userId), eq(transaction.id, id));
   return db.transaction(async (tx) => {
-    const updated = await tx.update(transaction).set({ ...t, updatedAt: new Date() }).where(mine).returning({ id: transaction.id });
+    // Categorizing an auto-added row (or making it a transfer, which has no category) clears its Review badge.
+    const reviewed = (t.categoryId || t.type === "transfer") && { needsReview: false };
+    const updated = await tx.update(transaction).set({ ...t, ...reviewed, updatedAt: new Date() }).where(mine).returning({ id: transaction.id });
     if (!updated.length) return false;
     if (t.type !== "expense")
       await tx.update(transaction).set({ reimbursesId: null })
@@ -242,6 +246,7 @@ export async function bulkUpdate(userId: string, ids: string[], patch: BulkPatch
         ...patch,
         // A new category without a subcategory clears the old one (no Boba under Transport).
         ...(patch.categoryId && !patch.subcategoryId && { subcategoryId: null }),
+        ...(patch.categoryId && { needsReview: false }), // categorized: the Review badge goes
         updatedAt: new Date(),
       })
       .where(and(eq(transaction.userId, userId), inArray(transaction.id, ids)));
@@ -268,6 +273,7 @@ export async function restoreTransaction(userId: string, d: DeletedTxn, t: TxnIn
   return db.transaction(async (tx) => {
     await tx.insert(transaction).values({
       ...t, userId, id: d.row.id, createdAt: new Date(d.row.createdAt), source: d.row.source, externalId: d.row.externalId,
+      needsReview: d.row.needsReview === true && !t.categoryId && t.type !== "transfer",
     });
     if (d.childIds.length)
       await tx.update(transaction).set({ reimbursesId: d.row.id, updatedAt: new Date() }).where(and(

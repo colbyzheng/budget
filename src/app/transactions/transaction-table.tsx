@@ -33,6 +33,15 @@ const spent = (r: TableRow) => (r.type === "expense" ? r.amountCents : r.type ==
 // `openId` (?open= in the address, e.g. from ⌘K): open that row when the table loads.
 type Props = { rows: TableRow[]; openId?: string } & Omit<React.ComponentProps<typeof EntryForm>, "editing" | "onDone" | "onDelete">;
 
+/** Auto-added and not categorized yet (M12): the same ink pill as an event's "Now". Picking a category clears it. */
+const reviewPill = <span className="shrink-0 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-canvas">Review</span>;
+/** A quiet bolt on rows the iPhone added by itself. */
+const autoMark = (
+  <span title="Auto-added" className="inline-flex shrink-0 text-muted/70">
+    <Icon size={12} d="M11 2 4 11h5l-1 7 7-9h-5l1-7z" /><span className="sr-only">auto</span>
+  </span>
+);
+
 const PANEL_MS = 300; // the side panel's slide, same as the list's width change
 /** The edit form's starting point for a row, including what it pays back (kept as a choice in "Pays back"). */
 const editingOf = (r: TableRow) => ({
@@ -140,6 +149,8 @@ export function TransactionTable({ rows, openId, ...formProps }: Props) {
         {Array.isArray(kind) ? (
           <select autoFocus defaultValue={current} className={cellInput}
             onChange={(e) => done(e.target.value)} onBlur={() => setEditing(null)}>
+            {/* Nothing picked yet (a Review row): start on a blank line, so choosing the first option still counts as a change. */}
+            {!current && <option value="" disabled hidden>Choose…</option>}
             {kind.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         ) : (
@@ -258,12 +269,15 @@ export function TransactionTable({ rows, openId, ...formProps }: Props) {
                       <span className="max-sm:hidden">{check([r.id], "Select row")}</span>
                       {/* Phone: one tap opens the row; the account and category sit under the name. */}
                       <button type="button" onClick={() => openRow(r)} className="min-w-0 py-1.5 text-left sm:hidden">
-                        <span className="block truncate font-medium">{r.description || r.type}</span>
-                        <span className="block truncate text-xs text-muted">{[r.category, transfer ? `${r.account} → ${r.toAccount}` : r.account].filter(Boolean).join(" · ")}</span>
+                        <span className="flex items-center gap-1.5"><span className="min-w-0 truncate font-medium">{r.description || r.type}</span>{r.source === "sync" && autoMark}</span>
+                        <span className="flex items-center gap-1.5 text-xs text-muted">{r.needsReview && reviewPill}<span className="min-w-0 truncate">{[r.category, transfer ? `${r.account} → ${r.toAccount}` : r.account].filter(Boolean).join(" · ")}</span></span>
                       </button>
-                      {cell(r, "description", r.description || <span className="text-muted">{r.type}</span>, "text", "font-medium max-sm:hidden")}
+                      {/* The bolt rides inside the cell's button: a wrapper around the cell would shrink it and clip every name. */}
+                      {cell(r, "description", r.source === "sync"
+                        ? <span className="flex items-center gap-1.5"><span className="min-w-0 truncate">{r.description || <span className="text-muted">{r.type}</span>}</span>{autoMark}</span>
+                        : r.description || <span className="text-muted">{r.type}</span>, "text", "font-medium max-sm:hidden")}
                       {cell(r, "accountId", transfer ? `${r.account} → ${r.toAccount}` : r.account, accounts, "text-muted max-sm:hidden")}
-                      {cell(r, "categoryId", r.category
+                      {cell(r, "categoryId", r.needsReview ? reviewPill : r.category
                         ? <span className="inline-flex items-center gap-2"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: categoryColor(r.category) }} />{r.category}</span>
                         : <span className="text-muted">—</span>, transfer ? null : categories, "max-sm:hidden")}
                       <span className={`amount whitespace-nowrap text-right font-medium tabular-nums ${r.type === "expense" ? "" : transfer ? "text-muted" : "text-back"}`}>
