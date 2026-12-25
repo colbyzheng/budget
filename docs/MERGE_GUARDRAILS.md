@@ -14,6 +14,7 @@ Run it with **`/merge-pr <n>`** (`.claude/skills/merge-pr/SKILL.md`). The hook
 - Small, focused PR. Its title and body say what and why.
 - No secrets, `.env*`, real financial data, or sheet exports.
 - Rebase onto `origin/main` **first**, so reviews cover the final content.
+- If the PR changes the project's status, update `CONTEXT.md` on the branch before the reviews.
 
 ## 2. Two reviewer subagents (parallel, background)
 | Reviewer | Looks for |
@@ -27,11 +28,11 @@ For each finding, the reviewer picks **one best fix for this project** (citing t
 marks it `auto-fix: yes` or `no`.
 
 ## 3. Auto-fix rounds
-- `review-fixer` applies every `auto-fix: yes` item, runs lint, typecheck and tests, then commits and pushes.
+- `review-fixer` applies every `auto-fix: yes` item, plus any items Colby approved and any CI failure its prompt names. It runs lint, typecheck and tests, then commits and pushes.
 - Reviewers then re-run **incrementally**, on only what changed since their last review, and post a fresh verdict.
 - At most 2 fix rounds. Anything still blocking goes to Colby. After his decision, one **final** incremental
   round runs. Should-fix and nit items left at that point become a `follow-up` issue instead of another loop.
-- `auto-fix: no` covers: Colby-claimed code (pairing protocol), product-behavior changes, and
+- `auto-fix: no` covers: Colby-claimed code (CLAUDE.md, Working mode), product-behavior changes, and
   breaking or irreversible items. These go to Colby as one list with the recommended choice. They're
   never applied silently.
 
@@ -53,7 +54,7 @@ GitHub Actions (lint, typecheck, unit tests, build) passes on the head commit. I
 - Note: the hook blocks any command that contains both `gh` and the word "merge". Agents posting PR comments must keep that word
   out of the comment body and the command text (write "land" or "integrate" instead).
 - Verdict comments are posted from the owner's account and are not tamper-proof; branch protection is the backstop.
-- After merging: pull `main`, confirm the Vercel production deploy is Ready, smoke-test `/sign-in`, and update `CONTEXT.md`.
+- After merging: pull `main`, confirm the Vercel production deploy is Ready, and smoke-test `/sign-in`.
 
 ## Token and memory budget
 - Reviewers and the fixer run on **Sonnet**. Docs-only PRs are reviewed on **Haiku**.
@@ -61,7 +62,7 @@ GitHub Actions (lint, typecheck, unit tests, build) passes on the head commit. I
   generated migration snapshots are left out of the diff, though they still count toward the fingerprint. They grep SPEC/PLAN only
   for the sections they need, use about 8 tool calls, and never build or test (CI does that, which also saves RAM).
 - Re-reviews cover only the delta since the last review.
-- Findings are capped (8 for code, 6 for design), comments are under 250 words, and each finding gets one recommendation
-  instead of a list of options.
+- Reviewers report every blocker, highest severity first. Each finding gives only its problem and one recommended fix,
+  not a list of options.
 - Full reports live in PR comments. The main session relays only verdicts and decisions.
 - The fingerprint is a patch-id, so a clean rebase doesn't force a re-review.

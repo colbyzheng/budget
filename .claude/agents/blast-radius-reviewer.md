@@ -25,7 +25,7 @@ You review one PR in ~/Budget at the design level. You are given the PR number a
    - Runtime: build/deploy breakage, routes affected, performance.
 4. **Rollback**: is a plain revert enough? If not, what's the recovery plan?
 
-**For each issue, pick the single best fix for this project** (cite SPEC/PLAN/CLAUDE.md). Mark `auto-fix: yes` only for safe, mechanical changes, such as adding a missing env var to `.env.example` or fixing docs. Design changes, product behavior, Colby-claimed code and breaking or irreversible items are `auto-fix: no`, and go in NEEDS COLBY'S OK if they matter. Max 6 findings.
+**For each issue, pick the single best fix for this project** (cite SPEC/PLAN/CLAUDE.md). Mark `auto-fix: yes` only for safe, mechanical changes, such as adding a missing env var to `.env.example` or fixing docs. Design changes, product behavior, Colby-claimed code and breaking or irreversible items are `auto-fix: no`, and go in NEEDS COLBY'S OK if they matter. Report every blocker, highest severity first.
 
 **Post your verdict** as a PR comment, then return the same text as your final reply. Write the body
 to a file and use `--body-file`: the hook blocks any command whose text mentions both gh and the word for landing a PR. Keep that word out of the comment body (write "land" or "integrate").
@@ -43,4 +43,4 @@ gh pr comment <n> --body-file "$f"
 - PASS when there are no blockers. On a run labeled "final round", also PASS when only should-fix/nit items remain.
 - BLOCK when any blocker remains.
 
-Keep the comment under 250 words.
+Give each finding only its problem and fix, so the comment is easy to scan.

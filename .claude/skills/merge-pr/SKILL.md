@@ -13,6 +13,8 @@ verdicts, counts, and anything that needs Colby.
 
 1. **Prep**:
    - `gh pr checkout <n>` and `git fetch origin main`.
+   - If this PR changes the project's status, update CONTEXT.md on the branch, worded as it should read
+     once merged. Commit and push it before the reviews.
    - If the branch is behind main: `git rebase origin/main`, then `git push --force-with-lease`. Rebase *before* reviewing, so the fingerprint is final.
    - Note `R0=$(git rev-parse HEAD)`.
    - If `git diff --name-only origin/main...HEAD` shows only `*.md` files **outside `.claude/`** (agent/skill files change the process), it's a **docs-only** PR: pass `model: "haiku"` to both reviewers.
@@ -25,12 +27,11 @@ verdicts, counts, and anything that needs Colby.
    - **Final round rule:** after Colby rules on escalated items, run *one* last incremental round. If it
      raises only should-fix or nit items, the reviewers may post PASS. Log those items as follow-ups (one GitHub
      issue labeled `follow-up`) and merge. Don't loop again.
-4. **Escalate**: items marked `auto-fix: no` that are blockers or listed under "Needs Colby's OK" go to Colby as one short list, with the recommended choice for each. Wait for his answer, apply it with `review-fixer` if he agrees, then do an incremental review round.
-5. **CI**: `gh pr checks <n> --watch --interval 20` until done. If it fails, have `review-fixer` fix the failure (if it isn't in Colby-claimed code), then do an incremental review round.
+4. **Escalate**: items marked `auto-fix: no` that are blockers or listed under "Needs Colby's OK" go to Colby as one short list, with the recommended choice for each. Wait for his answer, apply it with `review-fixer` if he agrees (name the approved items in its prompt), then do an incremental review round.
+5. **CI**: `gh pr checks <n> --watch --interval 20` until done. If it fails, have `review-fixer` fix the failure (name the failed check in its prompt; only if it isn't in Colby-claimed code), then do an incremental review round.
 6. **Merge**:
    - `gh pr merge <n> --squash --delete-branch`. The hook re-verifies the rebase, CI and fingerprints. If it denies, fix what it names; don't work around it.
    - Then `git checkout main && git pull`.
    - Wait for the Vercel production deploy to show Ready (`vercel ls budget --prod`).
    - Smoke-test `/sign-in`.
-   - Update CONTEXT.md status if it changed.
-7. **Report to Colby (≤8 lines)**: findings found, auto-fixed and deferred; CI status; merge commit; deploy status.
+7. **Report to Colby**, easy to scan: findings found, auto-fixed and deferred; CI status; merge commit; deploy status.

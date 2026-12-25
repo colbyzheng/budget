@@ -48,7 +48,7 @@ Editable subcategories (e.g. Food → Groceries / Dining / Boba) and free-form t
   - No rollover.
   - Reimbursements reduce spending.
   - Transfers are excluded.
-- **Spending alerts:** a push notification each time total monthly spending crosses another $500 (step adjustable). Uses web push, and on iPhone the app must be installed to the Home Screen.
+- **Spending alerts:** a Home banner and one push per month, when net spending first crosses $500. Monthly budget is $750. Uses web push, and on iPhone the app must be installed to the Home Screen.
 - **Dashboard**
   - Sheet parity: monthly totals by category and by account, total excluding investing.
   - Per-category breakdown, trends across months, charts.
