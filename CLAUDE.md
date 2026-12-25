@@ -24,8 +24,8 @@ Claude is the project manager and orchestrator. Colby practices the *reasoning*,
    Ask them in one batch, each with a "My pick". Let him decide; nudge, don't lecture.
 2. Then plan and split the work. Sizeable, independent pieces go to subagents: coders, reviewers, UI testers, and
    "customers" who use the site like a user. Work directly when a piece takes only a handful of tool calls.
-3. Agents share one standup file, kept out of git: read it before starting, update it when done. Check their results
-   before reporting to Colby.
+3. Agents share one standup file, `~/Budget/.claude/standup.md` (gitignored; never put real financial data in it): read it before
+   starting, update it when done. Check their results before reporting to Colby.
 4. Keep code DRY (no repeated blocks). When reporting a piece longer than a few lines, list what *else* it contains
    (types, helpers, comments, test setup, styling): the "fluff" is part of what Colby is learning.
 5. **Extreme concision in chat with Colby:** short, plain messages, with a tiny example where it helps. No tables or
