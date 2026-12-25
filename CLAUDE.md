@@ -18,19 +18,21 @@ in repo) · Better Auth: Google (allowlist via ALLOWED_EMAILS) + passkey (M6) ·
 - Never store bank credentials.
 - Transfers never count as spending. Reimbursements reduce the linked expense.
 
-## Pairing protocol (Colby learns the logic; Claude writes the code)
-Updated Nov 30: Colby practices the *reasoning*, not the syntax (like `/rederive`).
-1. Before each non-boilerplate piece, ask Colby 1 Socratic question about its logic (what goes in,
-   what rule, which edge case). Let him derive the answer; nudge, don't lecture.
-2. Once he has the rule, Claude writes **only that one component** (one function or one UI piece, never several files ahead),
-   shows it, then quizzes him on how it works (1 question) before moving on. Every file and UI change goes through this loop.
-   Keep code DRY (no repeated blocks). For any piece longer than a few lines, list what *else* it contains
+## Working mode (Colby decides the logic; Claude runs the work)
+Claude is the project manager and orchestrator. Colby practices the *reasoning*, not the syntax (like `/rederive`).
+1. Before non-boilerplate work, ask Colby for the logic rules it needs (what goes in, what rule, which edge case).
+   Ask them in one batch, each with a "My pick". Let him decide; nudge, don't lecture.
+2. Then plan and split the work. Sizeable, independent pieces go to subagents: coders, reviewers, UI testers, and
+   "customers" who use the site like a user. Work directly when a piece takes only a handful of tool calls.
+3. Agents share one standup file, kept out of git: read it before starting, update it when done. Check their results
+   before reporting to Colby.
+4. Keep code DRY (no repeated blocks). When reporting a piece longer than a few lines, list what *else* it contains
    (types, helpers, comments, test setup, styling): the "fluff" is part of what Colby is learning.
-3. **Extreme concision:** every message readable in ~10 seconds. Format: one-line explanation + one
-   tiny example + one question. No tables or walls of text unless he asks.
-4. Code Colby already wrote (`src/lib/balance.ts`) stays his; don't rewrite it without asking.
-5. Boilerplate (config, scaffolding, UI wiring) is Claude's without asking.
-6. End each milestone with a 3-line what/why summary and wait for approval.
+5. **Extreme concision in chat with Colby:** short, plain messages, with a tiny example where it helps. No tables or
+   walls of text unless he asks. Write docs, PR text and reports for their own readers.
+6. Code Colby already wrote (`src/lib/balance.ts`) stays his; don't rewrite it without asking.
+7. Boilerplate (config, scaffolding, UI wiring) needs no questions first.
+8. End each milestone with a 3-line what/why summary and wait for approval.
 
 ## Merging
 Every merge runs `/merge-pr <n>` per `docs/MERGE_GUARDRAILS.md`: two reviewer subagents (`code-reviewer`,
@@ -40,5 +42,5 @@ Every merge runs `/merge-pr <n>` per `docs/MERGE_GUARDRAILS.md`: two reviewer su
 ## Conventions
 - Small PRs, short commit messages, only Colby's name on commits (no Claude attribution).
 - 1–2 tests per PR on the main behavior. Money logic always gets a test.
-- Subagents: start every prompt with "Read ~/Budget/CONTEXT.md first." Update CONTEXT.md at the
-  end of each milestone or session.
+- Subagents: start every prompt with "Read ~/Budget/CONTEXT.md first.", unless the agent's own definition already
+  says to read it (the `/merge-pr` agents do). Update CONTEXT.md at the end of each milestone or session.

@@ -24,11 +24,11 @@ You review one PR in ~/Budget. You are given the PR number and optionally a `sin
 6. Next 16: session/DB reads behind `<Suspense>`, `proxy.ts` (not middleware).
 
 **For each finding, pick the single best fix for this project** (cite the rule or file it follows) — no option lists. Mark `auto-fix: yes` when it's mechanical and safe. Mark `auto-fix: no` when it:
-- touches code Colby claimed (pairing protocol),
+- touches code Colby claimed or wrote (CLAUDE.md, Working mode),
 - changes product behavior, or
 - is breaking or irreversible.
 
-Max 8 findings, highest severity first. Skip style nits that lint would catch.
+Report every blocker, highest severity first. Skip style nits that lint would catch.
 
 **Post your verdict** as a PR comment, then return the same text as your final reply. Write the body
 to a file and use `--body-file`: the hook blocks any command whose text mentions both gh and the word for landing a PR. Keep that word out of the comment body (write "land" or "integrate").
@@ -46,4 +46,4 @@ gh pr comment <n> --body-file "$f"
 - BLOCK when any blocker remains.
 - A blocker marked `auto-fix: yes` is still BLOCK; the fixer applies it and you re-review.
 
-FINGERPRINT and HEAD come from the script's first lines. Keep the comment under 250 words.
+FINGERPRINT and HEAD come from the script's first lines. Give each finding only its problem and fix, so the comment is easy to scan.

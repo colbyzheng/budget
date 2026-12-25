@@ -1,5 +1,5 @@
 # Budget — Agent Context
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-24_
 
 **Read this first.** It's a short briefing for any agent working in `~/Budget`. For detail, see
 `SPEC.md` (product), `PLAN.md` (milestones), and `CLAUDE.md` (rules).
@@ -10,9 +10,12 @@ Colby is replacing his Google Sheet budget tracker with a single-user Next.js + 
 import. v2 = automatic bank sync.
 
 ## Status
-- **Active:** M5 dashboard (branch `m5-dashboard`, PR #14). M4 sheet import is done. The import ran: 450 rows from 9 month tabs are in the live DB (`source = import`), all 70 monthly category totals matched the sheet. 324 rows sit on "Credit (unspecified)" for Colby to reassign. M3 merged in #6, #8, #10; M2 in #5. Follow-ups: #9, #11, #12 (phone fit, parked). Migration 0002 (`split_people`) applied to the live DB. M1 live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
+- **Active:** M6 polish. Not built yet: passkey sign-in, demo user + seed data, data export, README screenshots, Playwright smoke test, final app name.
+- **Shipped:** M1–M5 (M5 in #14), then follow-ups and UI polish (#16, #17), the $750 budget and safe to spend (#18), settle-up (#20), docs (#21, #22, #26), and iPhone fit with a bottom tab bar (#24, #25). Pages are described in `docs/guide.md`. Live at https://budget-jade-ten-44.vercel.app; `main` auto-deploys. Repo public with branch protection.
+- **Import (Dec 14):** 450 rows from 9 month tabs are in the live DB (`source = import`), and all 70 monthly category totals matched the sheet. They landed with 324 rows on "Credit (unspecified)" for Colby to reassign.
+- **Open follow-up issues:** #3, #4, #7, #9, #11, #12.
 - **Done:** product and plan grilling (all decisions are in SPEC.md).
-- **Pairing:** Colby derives logic, Claude codes (CLAUDE.md). Colby wrote `src/lib/balance.ts`.
+- **Working mode:** Claude orchestrates and Colby decides the logic rules (CLAUDE.md). Colby wrote `src/lib/balance.ts`.
 - **Known drift:** live DB has RLS on all 13 tables, but migration 0000 doesn't enable it on the 4 Better Auth tables. Add a migration before any fresh rebuild.
 - **Open questions:** v2 sync provider (Teller / Plaid / iOS Shortcuts / CSV / Gmail); real app name before M6.
 
@@ -23,7 +26,7 @@ import. v2 = automatic bank sync.
 - Card payoff and investing deposits = transfers, never spending.
 - Money = integer cents. `user_id` + RLS on every table. No real data or secrets in git.
 - Categories: Food, Transport, Event/Tickets, Purchases, Fun, Subscriptions, Gifts, plus subcats and tags.
-- Alerts: push notification each $500 of total monthly spending.
+- Alerts: a Home banner and one push per month, when net spending first crosses $500. Monthly budget is $750.
 
 ## Rules for subagents
 - Colby may have claimed a piece to write himself. **Do not write or rewrite code he claimed.**
