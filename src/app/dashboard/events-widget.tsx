@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FORWARD, TAB } from "../nav";
 import type { GroupSummary } from "@/db/groups";
 import { formatCents } from "@/lib/money";
 import { groupDates, groupDays } from "../groups/ui";
@@ -13,7 +14,7 @@ export function EventsWidget({ events, today }: { events: GroupSummary[]; today:
     <section className={card}>
       <div className="flex items-baseline justify-between">
         <h2 className={cardTitle}>Events</h2>
-        <Link href="/events" className="text-sm text-muted hover:text-ink">All events</Link>
+        <Link href="/events" transitionTypes={TAB} className="text-sm text-muted hover:text-ink">All events</Link>
       </div>
       {shown.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Group an event&apos;s spending in one place. <Link href="/events" className="font-medium text-ink underline underline-offset-2">Add an event</Link></p>
@@ -23,7 +24,7 @@ export function EventsWidget({ events, today }: { events: GroupSummary[]; today:
             const now = t.startDate <= today && (!t.endDate || today <= t.endDate);
             return (
               <li key={t.id}>
-                <Link href={`/events/${t.id}`} className="group pressable -mx-2 block rounded-xl px-2 py-1.5 hover:bg-line/40">
+                <Link href={`/events/${t.id}`} transitionTypes={FORWARD} className="group pressable -mx-2 block rounded-xl px-2 py-1.5 hover:bg-line/40">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="min-w-0 truncate font-medium">{t.name}{now && <span className="ml-2 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-canvas">Now</span>}</span>
                     <span className="amount shrink-0 font-semibold tabular-nums">{formatCents(t.spentCents)}</span>

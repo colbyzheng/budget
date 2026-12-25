@@ -42,6 +42,7 @@ import. v2 = automatic bank sync.
 - `src/lib/auth.ts` (Better Auth server; allowlist hook), `auth-client.ts`, `allowlist.ts` (+ test)
 - `src/proxy.ts`: redirects signed-out visitors to `/sign-in` (Next 16 renamed middleware → proxy)
 - `src/app/tab-bar.tsx` (phone tab bar + More sheet) · `src/app/nav.ts` (page lists + `mainTab`, shared by top bar and tab bar)
+- `src/app/phone-shell.tsx` (phone page transitions + each page's scroll place) · `swipe.tsx` (phone swipe rows with dots) · `back-link.tsx` ("‹ Events" link)
 - `src/app/`: `(home)/page.tsx` (home; session behind Suspense), `skeletons.tsx` (loading shells), `error.tsx` (error screen), `sign-in/`, `api/auth/[...all]/`
 - `.github/workflows/ci.yml`: lint, typecheck, test, build
 - `docs/MERGE_GUARDRAILS.md` + `.claude/agents/{code-reviewer,blast-radius-reviewer}.md` + `.claude/hooks/merge-gate.sh`: the merge process and its enforcement

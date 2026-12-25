@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "../../back-link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getEntryOptions, listTransactions, spendingSums } from "@/db/queries";
@@ -82,7 +82,7 @@ async function Category({ params, searchParams }: PageProps<"/categories/[id]">)
 export default function CategoryPage(props: PageProps<"/categories/[id]">) {
   return (
     <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <Link href="/" className="pressable -ml-2 mb-2 inline-flex rounded-full px-2 py-1 text-sm text-muted hover:text-ink">‹ Home</Link>
+      <BackLink href="/" className="mb-2">Home</BackLink>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-line/50" />}><Category {...props} /></Suspense>
     </main>
   );

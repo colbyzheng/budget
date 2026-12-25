@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { FORWARD } from "../nav";
 import { useState } from "react";
 import { categoryColor, categoryInk } from "@/lib/category-color";
 import { formatCents } from "@/lib/money";
@@ -111,10 +112,10 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
         )}
       </div>
 
-      {/* Every row is 4.5rem and the list keeps room for `rows` of them (one column on a phone, two from sm), so the card
+      {/* Every row is 4.5rem (4rem on a phone) and the list keeps room for `rows` of them (one column on a phone, two from sm), so the card
           never changes height. Rows are placed with `translate`: when a switch re-sorts them they glide to their new
           places, and moving by transform never counts as a layout jump. A new row fades in. */}
-      <ul className="relative mt-12 h-[calc(var(--rows)*4.5rem)] sm:h-[calc(var(--rows2)*4.5rem)]"
+      <ul className="relative mt-12 h-[calc(var(--rows)*4rem)] sm:h-[calc(var(--rows2)*4.5rem)]"
         style={{ "--rows": Math.max(rows, listedCount), "--rows2": Math.ceil(Math.max(rows, listedCount) / 2) } as React.CSSProperties}>
         {categories.length === 0 && (
           <li className="pt-4 text-center text-muted">Nothing spent in {monthName(month)}. Press + to add a purchase.</li>
@@ -126,10 +127,10 @@ export function MonthOverview({ month, categories, last, today, accountId, limit
           return (
             <li key={c.id} onPointerEnter={() => setFocus(c.id)} onPointerLeave={() => setFocus(null)}
               style={{ "--i": i, "--col": i % 2, "--row2": Math.floor(i / 2) } as React.CSSProperties}
-              className="absolute left-0 top-0 w-full translate-y-[calc(var(--i)*4.5rem)] transition-[translate,opacity] duration-[450ms] ease-[var(--ease-sheet)] starting:opacity-0 sm:w-[calc(50%-1.25rem)] sm:translate-x-[calc(var(--col)*(100%+2.5rem))] sm:translate-y-[calc(var(--row2)*4.5rem)]">
-              <Link href={categoryHref(c.id, month, accountId)}
+              className="absolute left-0 top-0 w-full translate-y-[calc(var(--i)*4rem)] transition-[translate,opacity] duration-[450ms] ease-[var(--ease-sheet)] starting:opacity-0 sm:w-[calc(50%-1.25rem)] sm:translate-x-[calc(var(--col)*(100%+2.5rem))] sm:translate-y-[calc(var(--row2)*4.5rem)]">
+              <Link href={categoryHref(c.id, month, accountId)} transitionTypes={FORWARD}
                 onFocus={() => setFocus(c.id)} onBlur={() => setFocus(null)}
-                className={`group pressable -mx-3 block h-[4.5rem] rounded-xl px-3 py-3 transition-colors hover:bg-surface ${focus === c.id ? "bg-surface" : ""}`}>
+                className={`group pressable -mx-3 block h-16 rounded-xl px-3 py-2 sm:h-[4.5rem] sm:py-3 transition-colors hover:bg-surface ${focus === c.id ? "bg-surface" : ""}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-center gap-2.5 font-medium">
                     <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />

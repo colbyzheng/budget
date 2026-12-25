@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useState, useTransition } from "react";
 import { DEFAULT_LAYOUT, SIZES, WIDGETS, type Layout, type Size, type WidgetId } from "@/lib/widgets";
 import { saveLayout } from "../settings/actions";
+import { Swipe } from "../swipe";
 import { Icon } from "../ui-icon";
 
 // Wide screens get 6 columns: a third (s), half (m) or all (l). Tablets 2, phones 1.
@@ -57,10 +58,20 @@ export function WidgetBoard({ layout: saved, widgets }: { layout: Layout; widget
   const bar = "pressable h-9 rounded-full px-4 text-sm font-medium";
   if (!editing) {
     const md = filled(layout, 2, COLS.md), xl = filled(layout, 6, COLS.xl);
+    // Phone: the month's overview stays a full card; each run of other tiles becomes one row you swipe through.
+    const runs: number[][] = [];
+    layout.forEach((w, i) => {
+      if (w.id === "overview" || i === 0 || layout[i - 1].id === "overview") runs.push([]);
+      runs.at(-1)!.push(i);
+    });
     return (
       <div>
         <div className={grid}>
-          {layout.map((w, i) => <div key={w.id} className={`min-w-0 [&>*]:h-full ${MD[md[i]]} ${XL[xl[i]]}`}>{widgets[w.id]}</div>)}
+          {runs.map((run) => (
+            <Swipe key={layout[run[0]].id} count={run.length} label="Charts">
+              {run.map((i) => <div key={layout[i].id} className={`min-w-0 [&>*]:h-full ${run.length > 1 ? "swipe-item" : ""} ${MD[md[i]]} ${XL[xl[i]]}`}>{widgets[layout[i].id]}</div>)}
+            </Swipe>
+          ))}
         </div>
         <div className="mt-8 flex justify-center">
           <button type="button" onClick={() => setEditing(true)} className={`${bar} flex items-center gap-2 bg-surface/85 text-muted shadow-sm backdrop-blur hover:bg-surface hover:text-ink`}>

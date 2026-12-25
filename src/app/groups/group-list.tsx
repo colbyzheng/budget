@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FORWARD } from "../nav";
 import { Suspense } from "react";
 import { listGroups, type GroupKind } from "@/db/groups";
 import { todayLocal } from "@/lib/dates";
@@ -41,7 +42,7 @@ async function List({ kind }: { kind: GroupKind }) {
             const now = t.startDate <= today && (!t.endDate || today <= t.endDate);
             return (
               <li key={t.id} className="reveal">
-                <Link href={`${g.base}/${t.id}`} className="pressable block h-full rounded-2xl border border-line bg-surface p-5 hover:border-muted/50 sm:p-6">
+                <Link href={`${g.base}/${t.id}`} transitionTypes={FORWARD} className="pressable block h-full rounded-2xl border border-line bg-surface p-5 hover:border-muted/50 sm:p-6">
                   <div className="flex items-baseline justify-between gap-3">
                     <h2 className="truncate text-lg font-semibold">{t.name}</h2>
                     {now && <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-medium text-canvas">Now</span>}

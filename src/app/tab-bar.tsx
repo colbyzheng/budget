@@ -3,7 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "./modal";
-import { MAIN, MORE, isHere, mainTab } from "./nav";
+import { BACK, MAIN, MORE, TAB, isHere, mainTab } from "./nav";
+import { keepPlace, toTop } from "./phone-shell";
 import { SignOutButton } from "./sign-out-button";
 import { Icon } from "./ui-icon";
 
@@ -37,7 +38,15 @@ export function TabBar() {
           return t.href === "more" ? (
             <button key="more" type="button" aria-haspopup="dialog" aria-expanded={more} aria-current={here ? "page" : undefined} onClick={() => setMore(true)} className={tab(here)}>{body}</button>
           ) : (
-            <Link key={t.href} href={t.href} aria-current={mainTab(path) === t.href ? "page" : undefined} onClick={() => setTapped({ href: t.href, from: path })} className={tab(here)}>{body}</Link>
+            <Link key={t.href} href={t.href} aria-current={mainTab(path) === t.href ? "page" : undefined} className={tab(here)}
+              // From a page inside this tab (an event), its tab is the way back; any other tab is a cross-fade.
+              transitionTypes={path !== t.href && mainTab(path) === t.href ? BACK : TAB}
+              onClick={(e) => {
+                // Tapping the tab you're on scrolls it to the top, like every iOS tab bar.
+                if (path === t.href) { if (!location.search) e.preventDefault(); return toTop(); }
+                keepPlace();
+                setTapped({ href: t.href, from: path });
+              }}>{body}</Link>
           );
         })}
       </div>
@@ -45,7 +54,7 @@ export function TabBar() {
         <h2 className="mb-3 px-1 text-lg font-semibold">More</h2>
         <div className="flex flex-col gap-0.5">
           {MORE.map((p) => (
-            <Link key={p.href} href={p.href} onClick={() => setMore(false)} aria-current={inMore?.href === p.href ? "page" : undefined}
+            <Link key={p.href} href={p.href} transitionTypes={TAB} onClick={() => setMore(false)} aria-current={inMore?.href === p.href ? "page" : undefined}
               className={`${row} justify-between ${inMore?.href === p.href ? "bg-ink/[0.07] font-semibold" : "hover:bg-ink/5"}`}>
               {p.name}<span className="text-muted"><Icon d="M8 5l5 5-5 5" size={16} /></span>
             </Link>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FORWARD, TAB } from "../nav";
 import { Suspense } from "react";
 import { yearHighlights, yearIncome } from "@/db/features";
 import { listGroups } from "@/db/groups";
@@ -11,6 +12,7 @@ import { requireUserId } from "@/lib/session";
 import { inMonth, spendingBy, totalSpent } from "@/lib/spending";
 import { card, cardTitle, monthName } from "../dashboard/ui";
 import { Hero } from "../hero";
+import { Swipe } from "../swipe";
 import { Icon } from "../ui-icon";
 
 export const metadata = { title: "Year in review · Budget" };
@@ -55,14 +57,16 @@ async function Year({ searchParams }: PageProps<"/year">) {
         under={back > 0 && <span className="amount"><span className="font-medium text-back">+{formatCents(back)}</span> from friends</span>}
         stats={[{ label: "Earned", value: `+${formatCents(income)}`, back: true }, { label: "Kept", value: formatCents(income - spent) }, { label: "Transactions", value: count }]} />
 
-      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
-      <section className={`${card} flex flex-col lg:col-span-2`}>
+      {/* Phone: the four cards are one row you swipe through (both grids step aside); desktop keeps the two grids. */}
+      <Swipe count={yearEvents.length > 0 ? 4 : 3} label="The year" className="max-sm:mt-8">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 max-sm:contents lg:grid-cols-3">
+      <section className={`${card} swipe-item flex flex-col lg:col-span-2`}>
         <h2 className={cardTitle}>Month by month</h2>
         {/* Fills the card's height beside "Where it went" on desktop. Phone: no gap between columns, so each tap
             target is the whole column (bar, label and the space between bars), not just the 21px bar. */}
-        <div className="mt-4 grid h-44 grid-cols-12 items-end sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
+        <div className="mt-4 grid h-44 grid-cols-12 items-end max-sm:h-auto max-sm:min-h-44 max-sm:flex-1 sm:gap-3 lg:h-auto lg:min-h-44 lg:flex-1">
           {months.map(({ m, cents: c, parts, stacked }) => (
-            <Link key={m} href={`/?month=${m}`} className="group flex h-full flex-col justify-end gap-2 px-[3px] text-center sm:px-0" aria-label={`${monthName(m)}: ${formatCents(c)}`}>
+            <Link key={m} href={`/?month=${m}`} transitionTypes={TAB} className="group flex h-full flex-col justify-end gap-2 px-[3px] text-center sm:px-0" aria-label={`${monthName(m)}: ${formatCents(c)}`}>
               {m === top.m && c > 0 && <span className="amount text-xs font-semibold tabular-nums max-sm:hidden">{formatWhole(c)}</span>}
               {/* The biggest month in full colour; the rest softer until hovered. */}
               <span className={`slide flex w-full flex-col-reverse overflow-hidden rounded-md ${m === top.m ? "" : "opacity-55 group-hover:opacity-100"}`}
@@ -77,7 +81,7 @@ async function Year({ searchParams }: PageProps<"/year">) {
         {top.cents > 0 && <p className="mt-4 text-sm text-muted">Biggest month: <span className="font-medium text-ink">{monthName(top.m)}</span>, <span className="amount">{formatCents(top.cents)}</span></p>}
       </section>
 
-        <section className={card}>
+        <section className={`${card} swipe-item`}>
           <h2 className={cardTitle}>Where it went</h2>
           <ol className="mt-4 space-y-3">
             {where.map((c) => {
@@ -91,14 +95,14 @@ async function Year({ searchParams }: PageProps<"/year">) {
                 </>
               );
               // "Everything else" has no page of its own.
-              return <li key={c.id || "rest"}>{c.id ? <Link href={categoryHref(c.id)} className="block">{body}</Link> : body}</li>;
+              return <li key={c.id || "rest"}>{c.id ? <Link href={categoryHref(c.id)} transitionTypes={FORWARD} className="block">{body}</Link> : body}</li>;
             })}
           </ol>
         </section>
       </div>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <section className={card}>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 max-sm:contents lg:grid-cols-2">
+        <section className={`${card} swipe-item`}>
           <h2 className={cardTitle}>Biggest purchases</h2>
           <ol className="mt-1.5 divide-y divide-line">
             {biggest.map((b) => (
@@ -111,11 +115,11 @@ async function Year({ searchParams }: PageProps<"/year">) {
           </ol>
         </section>
           {yearEvents.length > 0 && (
-            <section className={card}>
+            <section className={`${card} swipe-item`}>
               <h2 className={cardTitle}>Events</h2>
               <ul className="mt-1.5 divide-y divide-line">
                 {yearEvents.slice(0, 5).map((e) => (
-                  <li key={e.id}><Link href={`/events/${e.id}`} className="flex items-baseline gap-3 py-2.5 text-sm hover:text-ink">
+                  <li key={e.id}><Link href={`/events/${e.id}`} transitionTypes={FORWARD} className="flex items-baseline gap-3 py-2.5 text-sm hover:text-ink">
                     <span className="min-w-0 flex-1 truncate font-medium">{e.name}</span>
                     <span className="amount shrink-0 tabular-nums">{formatCents(e.spentCents)}</span>
                   </Link></li>
@@ -124,6 +128,7 @@ async function Year({ searchParams }: PageProps<"/year">) {
             </section>
           )}
       </div>
+      </Swipe>
     </>
   );
 }

@@ -46,7 +46,7 @@ async function Budgets() {
 export default function BudgetsPage() {
   return (
     <main className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-6 lg:px-10">
-      <h1 className="mb-8 text-3xl font-bold tracking-tight">Budgets</h1>
+      <h1 className="mb-5 text-3xl sm:mb-8 font-bold tracking-tight">Budgets</h1>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-line/50" />}><Budgets /></Suspense>
     </main>
   );
